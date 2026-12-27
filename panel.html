@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ChatSnake · Control Panel</title>
+  <link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23a3ff12'/%3E%3Cpath d='M44 20c-10-6-24 0-24 9 0 8 14 7 14 14 0 5-7 7-13 4' fill='none' stroke='%2306120a' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #070b18;
+      --panel: rgba(19, 27, 52, 0.78);
+      --line: rgba(148, 163, 184, 0.18);
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #a3ff12;
+      --accent-soft: #b8ff3d;
+      --cyan: #22d3ee;
+      --gold: #ffd23f;
+      --purple: #c084fc;
+      --danger: #fb7185;
+      --ok: #4ade80;
+      --font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--font);
+      background:
+        radial-gradient(1100px 560px at 12% -10%, rgba(34, 211, 238, 0.16), transparent 60%),
+        radial-gradient(900px 520px at 92% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 58%),
+        linear-gradient(160deg, #070b18, #0a1022 55%, #070b18);
+    }
+    button, input, select { font: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 30px 22px 46px; }
+    header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .mark {
+      width: 46px; height: 46px; flex: 0 0 auto; border-radius: 14px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent-soft), var(--accent) 45%, var(--cyan));
+      box-shadow: 0 8px 24px rgba(64, 235, 195, 0.23), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transform: rotate(-4deg);
+    }
+    .mark svg { display: block; width: 30px; height: 30px; }
+    h1 { margin: 0; font-size: 21px; letter-spacing: 0.02em; line-height: 1.15; }
+    h1 .game { color: var(--accent); }
+    h1 .sep { color: var(--muted); font-weight: 600; }
+    h1 .page { color: #cbd5e1; font-weight: 600; }
+    .sub { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px;
+      border: 1px solid var(--line); border-radius: 999px; background: rgba(15, 23, 42, 0.55);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.01em; color: #cbd5e1;
+    }
+    .pill i { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--muted); box-shadow: 0 0 10px currentColor; }
+    .pill[data-state="online"] i { background: var(--ok); color: var(--ok); }
+    .pill[data-state="idle"] i { background: var(--gold); color: var(--gold); }
+    .pill[data-state="offline"] i { background: var(--danger); color: var(--danger); }
+    a.button, button.button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 15px; border-radius: 11px; border: 1px solid var(--line);
+      color: var(--ink); background: rgba(30, 41, 59, 0.6); text-decoration: none;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; transition: border-color .15s, background .15s, transform .15s;
+    }
+    a.button:hover, button.button:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: rgba(30, 41, 59, 0.95); }
+    button.button:active { transform: translateY(1px); }
+    a.button.primary, button.button.primary { color: #06120a; border-color: transparent; background: linear-gradient(135deg, var(--accent-soft), var(--accent)); }
+    a.button.primary:hover, button.button.primary:hover { filter: brightness(1.08); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 18px; align-items: start; }
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+      padding: 20px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+      contain: layout style;
+    }
+    .card + .card { margin-top: 18px; }
+    .gate-card { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+    .gate-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .gate-text { flex: 1 1 220px; min-width: 0; }
+    .gate-label { font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.3; cursor: pointer; }
+    .switch { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .switch .track {
+      display: inline-flex; align-items: center; width: 54px; height: 30px; padding: 3px;
+      border-radius: 999px; border: 1px solid var(--line); background: rgba(148, 163, 184, 0.22);
+      transition: background .15s, border-color .15s;
+    }
+    .switch .track::after {
+      content: ''; width: 22px; height: 22px; border-radius: 50%; background: #cbd5e1;
+      transition: transform .15s, background .15s;
+    }
+    .switch input:checked + .track {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+    .switch input:checked + .track::after { transform: translateX(24px); background: var(--accent); }
+    .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .switch input:disabled + .track { opacity: 0.4; }
+    .switch:has(input:disabled) { cursor: not-allowed; }
+    .gate-status { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: var(--muted); min-height: 16px; }
+    .gate-status.ok { color: var(--ok); }
+    .gate-status.bad { color: var(--danger); }
+    .gate-card .lead { margin: 6px 0 0; }
+    .twitch-card { border-color: color-mix(in srgb, var(--cyan) 30%, var(--line)); }
+    .twitch-label { display: block; margin-top: 10px; font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.3; }
+    .twitch-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    .twitch-controls input {
+      flex: 1 1 200px; min-width: 0; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(7, 11, 24, 0.72); color: var(--ink); outline: none;
+    }
+    .twitch-controls input:focus { border-color: color-mix(in srgb, var(--cyan) 65%, transparent); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12); }
+    .twitch-controls input:disabled { opacity: 0.4; cursor: not-allowed; }
+    .bg-card .lead { margin: 6px 0 12px; }
+    .bg-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .bg-clear {
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.5); color: var(--ink); cursor: pointer; font-weight: 800; font-size: 12.5px;
+      transition: border-color .15s, background .15s, transform .15s;
+    }
+    .bg-clear:hover, .bg-swatch:hover { border-color: rgba(255, 255, 255, 0.26); }
+    .bg-clear:active, .bg-swatch:active { transform: translateY(1px); }
+    .bg-clear.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .bg-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .bg-pick input[type="color"] {
+      width: 44px; height: 30px; padding: 2px; border: 1px solid var(--line); border-radius: 8px;
+      background: rgba(15, 23, 42, 0.5); cursor: pointer;
+    }
+    .bg-value { margin-left: auto; font-size: 12px; font-weight: 700; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+    .bg-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .bg-swatch {
+      width: 30px; height: 30px; padding: 0; border-radius: 9px; border: 1px solid var(--line);
+      background: var(--sw); cursor: pointer; transition: border-color .15s, outline-color .15s, transform .15s;
+    }
+    .bg-swatch.active { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .bg-clear:disabled, .bg-pick input:disabled, .bg-swatch:disabled { opacity: 0.4; cursor: not-allowed; }
+    .card h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.14em; color: #e2e8f0; text-transform: uppercase; }
+    .card .lead { margin: 0 0 15px; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+    .presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .preset {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.5); color: var(--ink); cursor: pointer;
+      transition: border-color .15s, background .15s, transform .15s;
+    }
+    .preset:hover { background: rgba(30, 41, 59, 0.85); border-color: rgba(255, 255, 255, 0.26); }
+    .preset:active { transform: translateY(1px); }
+    .preset .tag {
+      flex: 0 0 auto; min-width: 46px; text-align: center; padding: 4px 7px; border-radius: 7px;
+      font-size: 9.5px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #06120a; background: var(--cyan);
+    }
+    .preset[data-kind="sub"] .tag { background: var(--accent); }
+    .preset[data-kind="bits"] .tag { background: var(--gold); }
+    .preset[data-kind="raid"] .tag { background: var(--purple); }
+    .preset .txt { min-width: 0; }
+    .preset strong { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preset small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 14px; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
+    .field input, .field select {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(7, 11, 24, 0.72); color: var(--ink); outline: none;
+    }
+    .field input:focus, .field select:focus { border-color: color-mix(in srgb, var(--cyan) 65%, transparent); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12); }
+    .form-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+    .form-actions .note { color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+    code { font-family: var(--mono); font-size: 11.5px; color: #d7f7ff; background: rgba(34, 211, 238, 0.1); padding: 2px 5px; border-radius: 5px; }
+    pre { margin: 10px 0 0; padding: 12px; border-radius: 12px; background: rgba(4, 8, 18, 0.82); border: 1px solid var(--line); overflow-x: auto; max-width: 100%; }
+    pre code { display: block; background: none; padding: 0; color: #cbd5e1; white-space: pre; line-height: 1.55; }
+    .copy-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .copy-row button { padding: 6px 10px; font-size: 11px; border-radius: 8px; border: 1px solid var(--line); background: rgba(30, 41, 59, 0.6); color: #cbd5e1; cursor: pointer; font-weight: 700; flex: 0 0 auto; }
+    .copy-row button:hover { border-color: rgba(34, 211, 238, 0.5); }
+    .log { display: flex; flex-direction: column; gap: 8px; max-height: 610px; overflow: auto; padding-right: 2px; overflow-anchor: none; overscroll-behavior: contain; contain: layout style; }
+    .empty { padding: 26px 12px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 12px; }
+    .entry { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: rgba(10, 16, 34, 0.62); contain: layout style paint; }
+    .entry-top { display: flex; align-items: center; gap: 8px; }
+    .entry .tag { font-size: 9.5px; font-weight: 900; letter-spacing: 0.08em; padding: 3px 6px; border-radius: 6px; background: rgba(34, 211, 238, 0.18); color: #67e8f9; text-transform: uppercase; }
+    .entry[data-kind="sub"] .tag { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-soft); }
+    .entry[data-kind="bits"] .tag { background: rgba(255, 210, 63, 0.16); color: #fde68a; }
+    .entry[data-kind="raid"] .tag { background: rgba(192, 132, 252, 0.18); color: #d8b4fe; }
+    .entry .when { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .entry .what { margin-top: 5px; font-size: 13px; font-weight: 700; }
+    .entry .meta { margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.4; word-break: break-word; }
+    .entry.ok { border-color: rgba(74, 222, 128, 0.25); }
+    .entry.bad { border-color: rgba(251, 113, 133, 0.4); }
+    .hintline { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .hintline b { color: #e2e8f0; font-weight: 700; }
+    details.advanced { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10, 16, 34, 0.45); }
+    details.advanced summary {
+      cursor: pointer; padding: 11px 13px; font-size: 12px; font-weight: 700; color: #cbd5e1; list-style: none;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    details.advanced summary::-webkit-details-marker { display: none; }
+    details.advanced summary::after { content: '+'; color: var(--muted); font-size: 15px; line-height: 1; }
+    details.advanced[open] summary::after { content: '–'; }
+    details.advanced summary:hover { color: var(--ink); }
+    details.advanced .adv-body { padding: 0 13px 13px; }
+    details.advanced .hintline { margin-top: 8px; }
+    /* Tutorial card: setup checklist and viewer guide. */
+    .tutorial-card { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); margin-bottom: 18px; scroll-margin-top: 16px; }
+    .tutorial-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .tutorial-heading { flex: 1 1 320px; min-width: 0; }
+    .tutorial-heading h3 { margin: 0; font-size: 19px; line-height: 1.25; color: var(--ink); letter-spacing: 0.01em; }
+    .tutorial-heading h3:focus { outline: none; }
+    .tutorial-heading h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+    .tutorial-heading .lead { margin: 6px 0 0; }
+    .tutorial-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .tutorial-progress {
+      display: inline-flex; align-items: center; padding: 8px 11px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(15, 23, 42, 0.55); color: #cbd5e1;
+      font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .tutorial-progress.done { color: #06120a; border-color: transparent; background: linear-gradient(135deg, var(--accent-soft), var(--accent)); }
+    .tutorial-tools .button { padding: 8px 12px; font-size: 12px; border-radius: 10px; }
+    .top-actions .button:focus-visible, .tutorial-card button:focus-visible, .tutorial-card .tutorial-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .tutorial-body { margin-top: 16px; }
+    .tutorial-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 16px; align-items: start; }
+    .tutorial-col { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+    .tutorial-block { min-width: 0; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10, 16, 34, 0.45); }
+    .tutorial-sub { margin: 0 0 9px; font-size: 13px; font-weight: 800; color: #e2e8f0; }
+    .tutorial-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .tutorial-step {
+      display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px;
+      padding: 10px 11px; border: 1px solid var(--line); border-radius: 11px; background: rgba(4, 8, 18, 0.45);
+    }
+    .tutorial-step.done { border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); background: rgba(4, 8, 18, 0.25); }
+    .tutorial-step-label { display: flex; align-items: flex-start; gap: 9px; flex: 1 1 250px; min-width: 0; cursor: pointer; }
+    .tutorial-step-box {
+      appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 auto;
+      width: 20px; height: 20px; margin: 1px 0 0; border-radius: 6px;
+      border: 1.5px solid rgba(148, 163, 184, 0.5); background: rgba(7, 11, 24, 0.72);
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .tutorial-step-box:checked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, transparent); }
+    .tutorial-step-box:checked::after {
+      content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px;
+      border: solid var(--accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+    }
+    .tutorial-step-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .tutorial-step-num {
+      flex: 0 0 auto; width: 23px; height: 23px; border-radius: 50%; display: inline-grid; place-items: center;
+      font-size: 11px; font-weight: 900; color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+    }
+    .tutorial-step.done .tutorial-step-num { color: #cbd5e1; background: rgba(148, 163, 184, 0.14); border-color: var(--line); }
+    .tutorial-step-text { min-width: 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+    .tutorial-step-text strong { color: var(--ink); font-weight: 800; }
+    .tutorial-step-text b { color: #e2e8f0; font-weight: 700; }
+    .tutorial-step.done .tutorial-step-text { opacity: 0.8; }
+    .tutorial-copy { flex: 0 0 auto; padding: 7px 10px; font-size: 11px; border-radius: 8px; }
+    .tutorial-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: rgba(4, 8, 18, 0.55); }
+    .tutorial-table { width: 100%; min-width: 360px; border-collapse: collapse; font-size: 12px; line-height: 1.45; }
+    .tutorial-table th { padding: 8px 10px; text-align: left; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .tutorial-table td { padding: 8px 10px; vertical-align: top; border-bottom: 1px solid rgba(148, 163, 184, 0.1); color: var(--muted); overflow-wrap: anywhere; }
+    .tutorial-table td:first-child { color: var(--ink); font-weight: 700; }
+    .tutorial-table tr:last-child td { border-bottom: 0; }
+    .tutorial-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+    .tutorial-note-warn { margin: 9px 0 0; color: #cbd5e1; font-weight: 700; }
+    .tutorial-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+    .tutorial-list li { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+    .tutorial-list b { color: #e2e8f0; font-weight: 700; }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .log { max-height: 420px; }
+      .tutorial-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 520px) {
+      .wrap { padding: 20px 14px 34px; }
+      header { gap: 12px; }
+      h1 { font-size: 18px; }
+      .tutorial-heading h3 { font-size: 17px; }
+      .tutorial-tools { width: 100%; }
+      .presets { grid-template-columns: 1fr; }
+      .form { grid-template-columns: 1fr; }
+      .top-actions { width: 100%; }
+      .top-actions .pill { flex: 1 1 100%; }
+      a.button.primary { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M44 20c-10-6-24 0-24 9 0 8 14 7 14 14 0 5-7 7-13 4" fill="none" stroke="#06120a" stroke-width="8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="brandTitle">ChatSnake <span class="sep">·</span> <span class="page">Control Panel</span></h1>
+          <p class="sub" id="brandSub">Send test chat messages and alerts to your stream overlay.</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="pill" id="health" data-state="offline"><i></i><span id="healthText">Checking…</span></span>
+        <button type="button" class="button" id="openTutorial" aria-controls="tutorial">Tutorial</button>
+        <a class="button primary" href="/?relay=1" target="_blank" rel="noopener">Open overlay ↗</a>
+      </div>
+    </header>
+
+    <section class="card tutorial-card" id="tutorial" aria-labelledby="tutorialTitle">
+      <div class="tutorial-head">
+        <div class="tutorial-heading">
+          <h2>Tutorial</h2>
+          <h3 id="tutorialTitle" tabindex="-1">New here? Set up ChatSnake in 3 minutes</h3>
+          <p class="lead">Follow the steps in order. Tick each step as you go. Your progress stays in this browser.</p>
+        </div>
+        <div class="tutorial-tools">
+          <span class="tutorial-progress" id="tutorialProgress" role="status" aria-live="polite">0 / 6 steps done</span>
+          <button type="button" class="button tutorial-tool" id="tutorialToggle" aria-expanded="true" aria-controls="tutorialBody">Collapse</button>
+          <button type="button" class="button tutorial-tool" id="tutorialReset">Reset</button>
+        </div>
+      </div>
+
+      <div class="tutorial-body" id="tutorialBody">
+        <div class="tutorial-grid">
+          <div class="tutorial-col">
+            <div class="tutorial-block">
+              <h4 class="tutorial-sub">Setup steps</h4>
+              <ol class="tutorial-steps" id="tutorialSteps">
+                <li class="tutorial-step" data-step="launcher">
+                  <label class="tutorial-step-label">
+                    <input class="tutorial-step-box" type="checkbox" data-step="launcher">
+                    <span class="tutorial-step-num" aria-hidden="true">1</span>
+                    <span class="tutorial-step-text"><strong>Start the launcher on your PC.</strong> Double-click <code>ChatSnake.exe</code>, or <code>start-relay.cmd</code> to type your Twitch channel first. On Linux or macOS, run <code>start-relay.sh</code>. Keep its window open while you stream.</span>
+                  </label>
+                </li>
+                <li class="tutorial-step" data-step="obs">
+                  <label class="tutorial-step-label">
+                    <input class="tutorial-step-box" type="checkbox" data-step="obs">
+                    <span class="tutorial-step-num" aria-hidden="true">2</span>
+                    <span class="tutorial-step-text"><strong>Add an OBS Browser Source.</strong> In OBS, add a Browser Source with URL <code id="tutorialObsUrl">http://127.0.0.1:8787/?relay=1</code>, width 1920, height 1080. Turn OFF <b>Shutdown source when not visible</b>.</span>
+                  </label>
+                  <button type="button" class="button tutorial-copy" id="copyObsUrl" data-copy="http://127.0.0.1:8787/?relay=1">Copy URL</button>
+                </li>
+                <li class="tutorial-step" data-step="sound">
+                  <label class="tutorial-step-label">
+                    <input class="tutorial-step-box" type="checkbox" data-step="sound">
+                    <span class="tutorial-step-num" aria-hidden="true">3</span>
+                    <span class="tutorial-step-text"><strong>Turn on sound (optional).</strong> Right-click the source, open <b>Properties</b>, and tick <b>Control audio via OBS</b>.</span>
+                  </label>
+                </li>
+                <li class="tutorial-step" data-step="twitch">
+                  <label class="tutorial-step-label">
+                    <input class="tutorial-step-box" type="checkbox" data-step="twitch">
+                    <span class="tutorial-step-num" aria-hidden="true">4</span>
+                    <span class="tutorial-step-text"><strong>Connect your Twitch channel.</strong> Type your Twitch username in the <b>Twitch channel</b> card below and click <b>Save</b> (or run <code>start-relay.cmd</code>). The card then shows <b>Connecting to #name chat…</b> and then <b>Reading chat for #name</b>.</span>
+                  </label>
+                </li>
+                <li class="tutorial-step" data-step="test">
+                  <label class="tutorial-step-label">
+                    <input class="tutorial-step-box" type="checkbox" data-step="test">
+                    <span class="tutorial-step-num" aria-hidden="true">5</span>
+                    <span class="tutorial-step-text"><strong>Test it.</strong> Click <b>Mia: join</b> under <b>Quick tests</b>. A viewer snake with a gold crown appears and the camera moves to it.</span>
+                  </label>
+                </li>
+                <li class="tutorial-step" data-step="viewers">
+                  <label class="tutorial-step-label">
+                    <input class="tutorial-step-box" type="checkbox" data-step="viewers">
+                    <span class="tutorial-step-num" aria-hidden="true">6</span>
+                    <span class="tutorial-step-text"><strong>Tell viewers what to type.</strong> They type <code>join</code> to get a snake, then normal chat for a bubble.</span>
+                  </label>
+                </li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="tutorial-col">
+            <div class="tutorial-block">
+              <h4 class="tutorial-sub">Viewers: what to type</h4>
+              <p class="tutorial-note">Every snake steers itself with AI. Viewers do not steer.</p>
+              <div class="tutorial-table-wrap" role="region" aria-label="Viewer chat commands" tabindex="0">
+                <table class="tutorial-table">
+                  <thead>
+                    <tr><th scope="col">Type in chat</th><th scope="col">What happens</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><code>join</code>, <code>play</code>, <code>start</code></td><td>Joins with a viewer snake and moves the camera to it. This is the only way to get in when the join switch is on.</td></tr>
+                    <tr><td>Any normal chat after joining</td><td>Chat bubble for 7 s, +10 length, camera moves to that snake.</td></tr>
+                    <tr><td>Emoji-only chat (for example 🔥🔥🔥)</td><td>+25 length and a 1 s boost instead of +10 length. 8 s cooldown per viewer; during the cooldown it gives the normal +10 length.</td></tr>
+                    <tr><td><code>boost</code>, <code>go</code>, <code>zoom</code>, <code>speed</code></td><td>Free 1.3 s boost. Needs length above 13. 2.5 s cooldown.</td></tr>
+                    <tr><td><code>orbs</code>, <code>orb</code>, <code>food</code>, <code>feed</code>, <code>snack</code></td><td>5 golden orbs near that snake. 20 s cooldown.</td></tr>
+                    <tr><td><code>!nobang off</code> / <code>!nobang on</code> (mods only)</td><td>Commands need <code>!</code> / commands work without <code>!</code>.</td></tr>
+                    <tr><td>Plain chat before joining</td><td>Does nothing while the join switch is on.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="tutorial-block">
+              <h4 class="tutorial-sub">Subs, bits, raids, and more</h4>
+              <p class="tutorial-note">After a viewer joins:</p>
+              <ul class="tutorial-list">
+                <li><code>sub</code>, <code>resub</code>, <code>subgift</code> give +12 length, golden orbs and a boost.</li>
+                <li><code>submysterygift</code> (gift bomb) gives the gifter 1 rainbow orb and 1 s boost per gifted sub (max 20 orbs and 6 s boost).</li>
+                <li><code>bits</code> gives +12 length, rainbow orbs (1 per 10 bits, max 20) and a boost (works from 100 bits: 1.5 s per 100 bits, max 4 s).</li>
+                <li><code>raid</code> gives +12 length, 8 golden orbs, rainbow orbs (1 per 10 raiders, max 20) and a boost (3 s + 1 s per 10 raiders, up to 9 s extra).</li>
+                <li><code>follow</code> and <code>redeem</code> give +12 length, golden orbs and a short boost when sent to <code>/event</code>.</li>
+              </ul>
+              <p class="tutorial-note tutorial-note-warn">Events never create a snake for someone who did not type <code>join</code>.</p>
+            </div>
+
+            <div class="tutorial-block">
+              <h4 class="tutorial-sub">Troubleshooting</h4>
+              <ul class="tutorial-list">
+                <li><b>Overlay is black:</b> click <b>Clear</b> in <b>Overlay background</b>, or add <code>?bg=clear</code> to the URL.</li>
+                <li><b>A viewer gets no snake:</b> they must type <code>join</code>. Or turn off <b>Players must type join to get a snake</b> in <b>Chat settings</b>.</li>
+                <li><b>Events show offline:</b> keep the launcher window open and check <code>/api/health</code>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div>
+        <section class="card twitch-card">
+          <h2>Twitch channel</h2>
+          <p class="lead">Type your Twitch username to read your channel chat, bits, subs and raids. Leave it empty and save to turn chat reading off.</p>
+          <label class="twitch-label" for="twitchUser">Your Twitch username</label>
+          <div class="twitch-controls">
+            <input type="text" id="twitchUser" name="twitchUser" maxlength="25" autocomplete="off" spellcheck="false" placeholder="your_twitch_name" aria-describedby="twitchStatus">
+            <button type="button" class="button primary" id="twitchSave">Save</button>
+          </div>
+          <p class="gate-status" id="twitchStatus" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card gate-card">
+          <h2>Chat settings</h2>
+          <div class="gate-row">
+            <div class="gate-text">
+              <label class="gate-label" for="joinGate">Players must type join to get a snake</label>
+            </div>
+            <label class="switch" for="joinGate">
+              <input type="checkbox" id="joinGate" disabled aria-describedby="joinGateHelp">
+              <span class="track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <p class="lead" id="joinGateHelp">Chatters type join (or play / start) before they get a snake. Plain chat and boost/orbs do nothing until then.</p>
+          <p class="gate-status" id="joinGateStatus" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card bg-card">
+          <h2>Overlay background</h2>
+          <p class="lead">Pick a color behind the arena, or keep it clear to see your stream behind the overlay. This changes every connected overlay live.</p>
+          <div class="bg-controls">
+            <button type="button" class="bg-clear active" id="bgClear" aria-pressed="true">Clear</button>
+            <label class="bg-pick" for="bgColor">
+              <span>Pick any color</span>
+              <input type="color" id="bgColor" value="#0b1020">
+            </label>
+            <span class="bg-value" id="bgValue">Clear (transparent)</span>
+          </div>
+          <div class="bg-swatches" id="bgSwatches" role="group" aria-label="Background color presets">
+            <button type="button" class="bg-swatch" data-bg="#000000" style="--sw:#000000" title="Black" aria-label="Black"></button>
+            <button type="button" class="bg-swatch" data-bg="#0b1020" style="--sw:#0b1020" title="Night blue" aria-label="Night blue"></button>
+            <button type="button" class="bg-swatch" data-bg="#1a0b2e" style="--sw:#1a0b2e" title="Purple" aria-label="Purple"></button>
+            <button type="button" class="bg-swatch" data-bg="#07160c" style="--sw:#07160c" title="Forest green" aria-label="Forest green"></button>
+            <button type="button" class="bg-swatch" data-bg="#1e293b" style="--sw:#1e293b" title="Slate gray" aria-label="Slate gray"></button>
+            <button type="button" class="bg-swatch" data-bg="#00b140" style="--sw:#00b140" title="Green screen" aria-label="Green screen"></button>
+          </div>
+          <p class="gate-status" id="bgStatus" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card">
+          <h2>Quick tests</h2>
+          <p class="lead">Click a button to send that event to every connected overlay. With the join requirement on (switch above), a chatter must type <code>join</code> (or <code>play</code> / <code>start</code>) before they get a snake; plain chat from someone who never joined does nothing. To let plain chat join viewers, turn the switch off. After joining, normal chat shows a bubble on their snake, adds 10 length to their snake, and moves the camera to that snake. An emoji-only message (only emoji, or only Twitch emotes) gives 25 length and a 1s boost instead (8s cooldown), and commands never add length. Every snake steers itself with AI. Chat commands work without <code>!</code>. Moderators can toggle the <code>!</code> rule with <code>!nobang on</code> or <code>!nobang off</code>.</p>
+          <div class="presets" id="presets">
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"join"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Mia: join</strong><small>Mia joins with her own AI snake (no ! needed; also play, start)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Kai","text":"hello chat!"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Kai: hello chat!</strong><small>Kai did not type join, so this does nothing</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"hello chat!"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Mia: hello chat!</strong><small>Mia joined before: bubble, +10 length, camera moves to her</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"🔥🔥🔥"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Mia: 🔥🔥🔥</strong><small>Emoji-only chat: +25 length and a 1s boost for Mia (8s cooldown; commands never count)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"boost"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Mia: boost</strong><small>Free boost for Mia's snake (needs length above 13)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Kai","text":"orbs"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Kai: orbs</strong><small>5 golden orbs near Kai, highest value (20s cooldown; also food, feed, snack)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"!nobang off","mod":true}'>
+              <span class="tag">MOD</span><span class="txt"><strong>Mia (mod): !nobang off</strong><small>Viewers must type ! again</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"!nobang on","mod":true}'>
+              <span class="tag">MOD</span><span class="txt"><strong>Mia (mod): !nobang on</strong><small>Viewers type commands without ! again</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Kai","text":"!nobang off"}'>
+              <span class="tag">TEST</span><span class="txt"><strong>Kai (not mod): !nobang off</strong><small>Ignored: only mods can toggle</small></span>
+            </button>
+            <button class="preset" data-kind="sub" data-event='{"type":"sub","user":"Nova"}'>
+              <span class="tag">SUB</span><span class="txt"><strong>Nova subscribes</strong><small>Nova's snake +12, 6 golden orbs, 3s boost</small></span>
+            </button>
+            <button class="preset" data-kind="sub" data-event='{"type":"resub","user":"Mia","amount":6}'>
+              <span class="tag">RESUB</span><span class="txt"><strong>Mia resubs for 6 months</strong><small>Mia's snake +12, 8 golden orbs, 4s boost</small></span>
+            </button>
+            <button class="preset" data-kind="sub" data-event='{"type":"subgift","user":"Kai"}'>
+              <span class="tag">GIFT</span><span class="txt"><strong>Kai gets a gifted sub</strong><small>Kai's snake +12, 4 golden orbs, 2s boost</small></span>
+            </button>
+            <button class="preset" data-kind="sub" data-event='{"type":"submysterygift","user":"Nova","amount":5}'>
+              <span class="tag">GIFT BOMB</span><span class="txt"><strong>Nova gifts 5 subs</strong><small>5 rainbow orbs + 5s boost for Nova (1 orb and 1s per sub, caps 20 and 6s)</small></span>
+            </button>
+            <button class="preset" data-kind="bits" data-event='{"type":"bits","user":"Rex","amount":250}'>
+              <span class="tag">BITS</span><span class="txt"><strong>Rex cheers 250 bits</strong><small>Rex's snake +12, 20 rainbow orbs, boost 1.5s per 100 bits (4s max)</small></span>
+            </button>
+            <button class="preset" data-kind="raid" data-event='{"type":"raid","user":"PixelPals","amount":12}'>
+              <span class="tag">RAID</span><span class="txt"><strong>PixelPals raids (12)</strong><small>PixelPals' snake +12, 8 golden + 1 rainbow orb per 10 raiders, 3s boost + 1s per 10 raiders</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"follow","user":"Sam"}'>
+              <span class="tag">FOLLOW</span><span class="txt"><strong>Sam follows</strong><small>Sam's snake +12, 3 golden orbs, 1.5s boost (sent by a bot via POST /event)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"redeem","user":"Kai"}'>
+              <span class="tag">REDEEM</span><span class="txt"><strong>Kai redeems a channel reward</strong><small>Kai's snake +12, 5 golden orbs, 2s boost (sent by a bot via POST /event)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"host","user":"Sam"}'>
+              <span class="tag">TEST</span><span class="txt"><strong>Sam hosts</strong><small>No rule: should do nothing</small></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Send a custom event</h2>
+          <p class="lead">Build any event by hand. The overlay reads the JSON.</p>
+          <form class="form" id="customForm" autocomplete="off">
+            <div class="field">
+              <label for="fType">Event type</label>
+              <select id="fType" name="type">
+                <option value="keyword">keyword (chat message)</option>
+                <option value="sub">sub (new subscriber)</option>
+                <option value="resub">resub</option>
+                <option value="subgift">subgift (gifted sub)</option>
+                <option value="submysterygift">submysterygift (community gift)</option>
+                <option value="bits">bits</option>
+                <option value="raid">raid</option>
+                <option value="follow">follow</option>
+                <option value="redeem">redeem (channel reward)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fUser">User</label>
+              <input id="fUser" name="user" maxlength="60" placeholder="ViewerName" value="Nova">
+            </div>
+            <div class="field" id="amountField" hidden>
+              <label for="fAmount">Amount (bits, months, gifted subs, or raiders)</label>
+              <input id="fAmount" name="amount" type="number" min="0" step="1" value="100">
+            </div>
+            <div class="field full" id="textField">
+              <label for="fText">Chat message</label>
+              <input id="fText" name="text" maxlength="200" placeholder="play">
+            </div>
+            <div class="form-actions">
+              <span class="note">Tip: try <code>join</code>, then <code>hello chat</code>, <code>boost</code>, or <code>!nobang off</code>. Add <code>"mod":true</code> for mod-only commands. An emoji-only message (for example <code>🔥🔥🔥</code>) gives +25 length and a 1s boost instead of +10 length.</span>
+              <button class="button primary" id="sendCustom" type="submit">Send event</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div>
+        <section class="card">
+          <div class="copy-row">
+            <h2>Recent activity</h2>
+            <button type="button" id="clearLog">Clear</button>
+          </div>
+          <p class="lead">Newest first. “Delivered” counts how many overlays received the event. A test overlay in a browser tab is a separate game from your OBS source.</p>
+          <div class="log" id="log"><div class="empty" id="emptyLog">No events sent yet. Try a quick test.</div></div>
+        </section>
+
+        <section class="card">
+          <h2>Chat and alerts</h2>
+          <p class="lead">When the launcher runs with your Twitch channel, public chat messages, new subs, resubs, gifted subs, community gifts, bits, and raids arrive here by themselves. Follows and channel point redeems come only from a bot that sends them to <code>/event</code>. Moderators can use <code>!nobang on</code> / <code>!nobang off</code> in chat. An overlay that is connected shows <b>EVENTS LIVE</b> in its top-left corner.</p>
+          <details class="advanced">
+            <summary>For bot builders</summary>
+            <div class="adv-body">
+              <p class="hintline">To read Twitch chat directly, start the launcher with <code>TWITCH_CHANNEL=yourname</code> (see README). Point your own bot or alert tool at this address. It accepts JSON, form data, or query params on <code>POST /event</code>. Add <code>"mod":true</code> to test the mod command. This also works with Streamer.bot, Streamlabs, or your own bot.</p>
+              <div class="copy-row" style="margin-top:10px">
+                <code id="endpoint">http://127.0.0.1:8787/event</code>
+                <button type="button" id="copyCurl">Copy curl</button>
+              </div>
+              <pre><code id="curlExample">curl -X POST http://127.0.0.1:8787/event \
+  -H "Content-Type: application/json" \
+  -d '{"type":"keyword","user":"Mia","text":"join"}'</code></pre>
+            </div>
+          </details>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var API = /^https?:$/.test(location.protocol) ? '' : 'http://127.0.0.1:8787';
+      var $ = function (id) { return document.getElementById(id); };
+      var logEl = $('log'), emptyEl = $('emptyLog'), healthEl = $('health'), healthText = $('healthText');
+      var sendButtons = Array.prototype.slice.call(document.querySelectorAll('.preset, #sendCustom'));
+      var joinGateEl = $('joinGate'), joinGateHelp = $('joinGateHelp'), joinGateStatus = $('joinGateStatus');
+      var joinSaving = false, joinSavedAt = 0, joinErrorAt = 0;
+      var bgClearEl = $('bgClear'), bgColorEl = $('bgColor'), bgValueEl = $('bgValue'), bgStatusEl = $('bgStatus'), bgSwatchesEl = $('bgSwatches');
+      var bgSaving = false, bgSavedAt = 0, bgErrorAt = 0, bgTimer = null, bgCurrent = 'clear';
+      var bgSwatches = bgSwatchesEl ? Array.prototype.slice.call(bgSwatchesEl.querySelectorAll('.bg-swatch')) : [];
+      var twitchUserEl = $('twitchUser'), twitchSaveEl = $('twitchSave'), twitchStatusEl = $('twitchStatus');
+      var twitchSaving = false, twitchSavedAt = 0, twitchErrorAt = 0, twitchDirty = false, twitchCurrent = '';
+      var relayOnline = false;
+      var pretty = function (obj) { return JSON.stringify(obj); };
+      var CFG = (window.SLITHER_CONFIG && typeof window.SLITHER_CONFIG === 'object') ? window.SLITHER_CONFIG : {};
+      var BRAND_CFG = (CFG.brand && typeof CFG.brand === 'object') ? CFG.brand : {};
+      var params = new URLSearchParams(location.search);
+      var DEFAULT_GAME = 'ChatSnake';
+      var DEFAULT_ACCENT = '#a3ff12';
+      var lastHealth = null;
+
+      function cleanName(value, maxLen) {
+        var s = String(value == null ? '' : value).trim().replace(/^[#@]+/, '').trim();
+        s = s.replace(/[^A-Za-z0-9_ .-]/g, '').replace(/\s+/g, ' ').trim();
+        if (s.length > (maxLen || 25)) s = s.slice(0, maxLen || 25).trim();
+        return s;
+      }
+
+      function cleanGame(value) {
+        var s = cleanName(value, 24);
+        return s || '';
+      }
+
+      function validAccent(value) {
+        return /^#[0-9a-fA-F]{6}$/.test(String(value || '').trim()) ? String(value).trim() : '';
+      }
+
+      function validColor(value) {
+        return /^#[0-9a-fA-F]{3,8}$/.test(String(value || '').trim()) ? String(value).trim() : '';
+      }
+
+      var urlStreamer = cleanName(params.get('channel') || params.get('streamer') || '');
+      var configStreamer = cleanName(BRAND_CFG.streamer || '');
+      var apiBrand = null;
+      var current = { streamer: '', gameName: DEFAULT_GAME, title: DEFAULT_GAME, accent: DEFAULT_ACCENT };
+
+      function makeTitle(streamer, game) {
+        return streamer ? streamer + ' ' + game : game;
+      }
+
+      function setFavicon(accent) {
+        var link = $('favicon');
+        if (!link) return;
+        var color = validColor(accent) || DEFAULT_ACCENT;
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='" + color + "'/><path d='M44 20c-10-6-24 0-24 9 0 8 14 7 14 14 0 5-7 7-13 4' fill='none' stroke='#06120a' stroke-width='7' stroke-linecap='round'/></svg>";
+        link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+
+      function renderBrand() {
+        var streamer = urlStreamer || configStreamer || (apiBrand && cleanName(apiBrand.streamer, 25)) || '';
+        var game = cleanGame(BRAND_CFG.gameName) || cleanGame(apiBrand && apiBrand.gameName) || DEFAULT_GAME;
+        var title = makeTitle(streamer, game);
+        var accent = validAccent(BRAND_CFG.accent) || validAccent(apiBrand && apiBrand.accent) || DEFAULT_ACCENT;
+        current = { streamer: streamer, gameName: game, title: title, accent: accent };
+        document.title = title + ' · Control Panel';
+        var accent2 = validColor(accent) || DEFAULT_ACCENT;
+        document.documentElement.style.setProperty('--accent', accent2);
+        document.documentElement.style.setProperty('--accent-soft', accent2);
+        var titleEl = $('brandTitle');
+        if (titleEl) {
+          titleEl.replaceChildren();
+          if (streamer) titleEl.appendChild(document.createTextNode(streamer + ' '));
+          var gameSpan = document.createElement('span');
+          gameSpan.className = 'game'; gameSpan.textContent = game;
+          titleEl.appendChild(gameSpan);
+          var sep = document.createElement('span');
+          sep.className = 'sep'; sep.textContent = ' · ';
+          titleEl.appendChild(sep);
+          var page = document.createElement('span');
+          page.className = 'page'; page.textContent = 'Control Panel';
+          titleEl.appendChild(page);
+        }
+        var subEl = $('brandSub');
+        if (subEl) subEl.textContent = 'Send test chat messages and alerts to your stream overlay.';
+        setFavicon(accent);
+      }
+
+      function loadBrand() {
+        if (!/^https?:$/.test(location.protocol)) return;
+        fetch(API + '/api/brand', { cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (!data || typeof data !== 'object') return;
+            apiBrand = data;
+            renderBrand();
+          })
+          .catch(function () { /* offline or older server: keep config brand */ });
+      }
+
+      var lastHealthState = null, lastHealthMsg = '', healthBusy = false;
+      function setHealth(state, text) {
+        // Only touch the DOM when something changed (health polls every 3 s).
+        if (lastHealthState === state && lastHealthMsg === text) return;
+        lastHealthState = state;
+        lastHealthMsg = text;
+        healthEl.dataset.state = state;
+        healthText.textContent = text;
+      }
+
+      function joinHelpText(on) {
+        return on
+          ? 'Chatters type join (or play / start) before they get a snake. Plain chat and boost/orbs do nothing until then.'
+          : 'Plain chat joins a viewer automatically. join, boost and orbs all work without waiting.';
+      }
+
+      function renderJoinGate(on, statusText, statusClass) {
+        if (joinGateEl && joinGateEl.checked !== !!on) joinGateEl.checked = !!on;
+        if (joinGateHelp) {
+          var help = joinHelpText(!!on);
+          if (joinGateHelp.textContent !== help) joinGateHelp.textContent = help;
+        }
+        if (joinGateStatus && statusText !== undefined) {
+          var cls = 'gate-status' + (statusClass ? ' ' + statusClass : '');
+          if (joinGateStatus.textContent !== statusText) joinGateStatus.textContent = statusText;
+          if (joinGateStatus.className !== cls) joinGateStatus.className = cls;
+        }
+      }
+
+      function refreshJoinGateAvailability() {
+        if (!joinGateEl) return;
+        var off = !relayOnline || joinSaving;
+        if (joinGateEl.disabled !== off) joinGateEl.disabled = off;
+      }
+
+      function isHexBg(value) {
+        return /^#[0-9a-f]{6}$/i.test(String(value || '').trim());
+      }
+
+      function renderBackground(value, statusText, statusClass) {
+        var bg = isHexBg(value) ? String(value).trim().toLowerCase() : 'clear';
+        var clear = bg === 'clear';
+        bgCurrent = bg;
+        if (bgClearEl) {
+          bgClearEl.classList.toggle('active', clear);
+          bgClearEl.setAttribute('aria-pressed', clear ? 'true' : 'false');
+        }
+        if (bgColorEl && !clear && bgColorEl.value !== bg) bgColorEl.value = bg;
+        if (bgValueEl) {
+          var label = clear ? 'Clear (transparent)' : bg;
+          if (bgValueEl.textContent !== label) bgValueEl.textContent = label;
+        }
+        for (var i = 0; i < bgSwatches.length; i++) bgSwatches[i].classList.toggle('active', bgSwatches[i].dataset.bg === bg);
+        if (bgStatusEl && statusText !== undefined) {
+          var bcls = 'gate-status' + (statusClass ? ' ' + statusClass : '');
+          if (bgStatusEl.textContent !== statusText) bgStatusEl.textContent = statusText;
+          if (bgStatusEl.className !== bcls) bgStatusEl.className = bcls;
+        }
+      }
+
+      function refreshBgAvailability() {
+        var off = !relayOnline;
+        if (bgClearEl && bgClearEl.disabled !== off) bgClearEl.disabled = off;
+        if (bgColorEl && bgColorEl.disabled !== off) bgColorEl.disabled = off;
+        for (var i = 0; i < bgSwatches.length; i++) {
+          if (bgSwatches[i].disabled !== off) bgSwatches[i].disabled = off;
+        }
+      }
+
+      function cleanTwitchUser(value) {
+        var s = String(value == null ? '' : value).trim();
+        s = s.replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '').replace(/^[@#]+/, '').replace(/\/+$/, '').trim();
+        return s.toLowerCase();
+      }
+
+      function validTwitchUser(name) {
+        return /^[a-z0-9_]{2,25}$/.test(name);
+      }
+
+      function setTwitchStatus(text, cls) {
+        if (!twitchStatusEl) return;
+        var c = 'gate-status' + (cls ? ' ' + cls : '');
+        if (twitchStatusEl.textContent !== text) twitchStatusEl.textContent = text;
+        if (twitchStatusEl.className !== c) twitchStatusEl.className = c;
+      }
+
+      function twitchLiveText(tw, channel) {
+        var name = channel || (tw && tw.channels && tw.channels[0]) || '';
+        if (!tw || !tw.enabled || !name) return 'Chat reading is off. Add your Twitch username to read chat automatically.';
+        if (tw.connected || tw.status === 'live') return 'Reading chat for #' + name;
+        if (tw.status === 'unsupported') return 'Chat reading needs a newer launcher.';
+        return 'Connecting to #' + name + ' chat\u2026';
+      }
+
+      // Called from health polls. Never overwrites what the user is typing.
+      function renderTwitchLive(data) {
+        if (!data) return;
+        var channel = data.settings && typeof data.settings.twitchChannel === 'string' ? data.settings.twitchChannel : '';
+        var now = Date.now();
+        if (twitchSaving || twitchDirty || (twitchUserEl && document.activeElement === twitchUserEl)) {
+          twitchCurrent = channel;
+          return;
+        }
+        if (twitchUserEl && twitchUserEl.value !== channel) twitchUserEl.value = channel;
+        twitchCurrent = channel;
+        if (now - twitchSavedAt > 3000 && now - twitchErrorAt > 3000) {
+          setTwitchStatus(twitchLiveText(data.twitch, channel), '');
+        }
+      }
+
+      function refreshTwitchAvailability() {
+        var off = !relayOnline || twitchSaving;
+        if (twitchUserEl && twitchUserEl.disabled !== off) twitchUserEl.disabled = off;
+        if (twitchSaveEl && twitchSaveEl.disabled !== off) twitchSaveEl.disabled = off;
+      }
+
+      async function saveTwitch() {
+        if (!twitchUserEl || twitchSaving) return;
+        var user = cleanTwitchUser(twitchUserEl.value);
+        if (user && !validTwitchUser(user)) {
+          twitchErrorAt = Date.now();
+          setTwitchStatus('Use a Twitch username: 2 to 25 letters, numbers, or _', 'bad');
+          return;
+        }
+        twitchSaving = true;
+        refreshTwitchAvailability();
+        setTwitchStatus('Saving\u2026', '');
+        try {
+          var res = await timedFetch(API + '/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ twitchChannel: user })
+          }, 8000);
+          var data = await res.json().catch(function () { return null; });
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+          twitchSavedAt = Date.now();
+          twitchDirty = false;
+          twitchCurrent = typeof data.twitchChannel === 'string' ? data.twitchChannel : user;
+          if (twitchUserEl) twitchUserEl.value = twitchCurrent;
+          setTwitchStatus(twitchCurrent ? 'Saved to the live overlays' : 'Saved. Chat reading is off.', 'ok');
+          var liveText = twitchLiveText(data.twitch, twitchCurrent);
+          setTimeout(function () {
+            if (twitchStatusEl && twitchStatusEl.classList.contains('ok') && !twitchSaving) {
+              setTwitchStatus(liveText, '');
+            }
+          }, 1600);
+        } catch (err) {
+          twitchErrorAt = Date.now();
+          setTwitchStatus('Could not save: ' + (err && err.message ? err.message : 'Network error'), 'bad');
+        }
+        twitchSaving = false;
+        refreshTwitchAvailability();
+        checkHealth();
+      }
+
+      async function saveBackground(value) {
+        var want = isHexBg(value) ? String(value).trim().toLowerCase() : 'clear';
+        var prev = bgCurrent;
+        bgSaving = true;
+        if (bgStatusEl) { bgStatusEl.textContent = 'Saving…'; bgStatusEl.className = 'gate-status'; }
+        try {
+          var res = await timedFetch(API + '/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ background: want })
+          }, 8000);
+          var data = await res.json().catch(function () { return null; });
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+          bgSavedAt = Date.now();
+          renderBackground(data.background, 'Saved to the live overlays', 'ok');
+        } catch (err) {
+          bgErrorAt = Date.now();
+          renderBackground(prev, 'Could not save: ' + (err && err.message ? err.message : 'Network error'), 'bad');
+        }
+        bgSaving = false;
+        checkHealth();
+      }
+
+      function updateButtons() {
+        var off = !relayOnline;
+        for (var i = 0; i < sendButtons.length; i++) {
+          if (sendButtons[i].disabled !== off) sendButtons[i].disabled = off;
+        }
+        refreshJoinGateAvailability();
+        refreshBgAvailability();
+        refreshTwitchAvailability();
+      }
+
+      // Fetch with a timeout so a stuck request cannot block the health poll forever.
+      async function timedFetch(url, opts, ms) {
+        if (typeof AbortController !== 'function') return fetch(url, opts);
+        var ctl = new AbortController();
+        var timer = setTimeout(function () { ctl.abort(); }, ms || 8000);
+        try {
+          var o = opts ? Object.assign({}, opts, { signal: ctl.signal }) : { signal: ctl.signal };
+          return await fetch(url, o);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function checkHealth() {
+        if (healthBusy) return;
+        healthBusy = true;
+        var wasOnline = relayOnline;
+        try {
+          var res = await timedFetch(API + '/api/health', { cache: 'no-store' }, 6000);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var data = await res.json();
+          relayOnline = true;
+          lastHealth = data;
+          var parts = ['Connected'];
+          parts.push(data.clients > 0 ? data.clients + ' overlay' + (data.clients === 1 ? '' : 's') + ' active' : 'waiting for your overlay');
+          var tw = data.twitch;
+          if (tw && tw.enabled) {
+            if (tw.connected) parts.push('Twitch #' + tw.channels.join(', #') + ' live');
+            else if (tw.status === 'unsupported') parts.push('Twitch chat needs a newer runtime');
+            else parts.push('Twitch chat connecting…');
+          }
+          setHealth(data.clients > 0 ? 'online' : 'idle', parts.join(' · '));
+          if (data.brand && typeof data.brand === 'object' && !apiBrand) {
+            apiBrand = data.brand;
+            renderBrand();
+          }
+          if (data.settings && typeof data.settings.requireJoin === 'boolean' && !joinSaving && Date.now() - joinSavedAt > 1500) {
+            renderJoinGate(data.settings.requireJoin);
+          }
+          if (data.settings && typeof data.settings.background === 'string' && !bgSaving && !bgTimer && Date.now() - bgSavedAt > 1500) {
+            renderBackground(data.settings.background);
+          }
+          if (data.settings && typeof data.settings.twitchChannel === 'string') {
+            renderTwitchLive(data);
+          }
+          if (joinGateStatus && joinGateStatus.classList.contains('bad') && Date.now() - joinErrorAt > 3000) {
+            joinGateStatus.textContent = '';
+            joinGateStatus.className = 'gate-status';
+          }
+          if (bgStatusEl && (bgStatusEl.textContent === 'Start the ChatSnake launcher to change this.' || (bgStatusEl.classList.contains('bad') && Date.now() - bgErrorAt > 3000))) {
+            bgStatusEl.textContent = '';
+            bgStatusEl.className = 'gate-status';
+          }
+        } catch (err) {
+          relayOnline = false;
+          setHealth('offline', 'Not running — start the ChatSnake launcher on your PC (see README)');
+          if (joinGateStatus && !joinSaving && Date.now() - joinErrorAt > 3000) {
+            joinGateStatus.textContent = 'Start the ChatSnake launcher to change this.';
+            joinGateStatus.className = 'gate-status';
+          }
+          if (bgStatusEl && !bgSaving && Date.now() - bgErrorAt > 3000) {
+            bgStatusEl.textContent = 'Start the ChatSnake launcher to change this.';
+            bgStatusEl.className = 'gate-status';
+          }
+          if (twitchStatusEl && !twitchSaving && Date.now() - twitchErrorAt > 3000) {
+            setTwitchStatus('Start the ChatSnake launcher to change this.', '');
+          }
+        }
+        if (relayOnline !== wasOnline) updateButtons();
+        healthBusy = false;
+      }
+
+      if (twitchUserEl) {
+        twitchUserEl.addEventListener('input', function () {
+          twitchDirty = true;
+          setTwitchStatus('', '');
+        });
+        twitchUserEl.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            saveTwitch();
+          }
+        });
+      }
+
+      if (twitchSaveEl) {
+        twitchSaveEl.addEventListener('click', function () { saveTwitch(); });
+      }
+
+      if (joinGateEl) {
+        joinGateEl.addEventListener('change', async function () {
+          var want = !!joinGateEl.checked;
+          var prev = !want;
+          joinSaving = true;
+          refreshJoinGateAvailability();
+          if (joinGateStatus) { joinGateStatus.textContent = 'Saving…'; joinGateStatus.className = 'gate-status'; }
+          try {
+            var res = await timedFetch(API + '/api/settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ requireJoin: want })
+            }, 8000);
+            var data = await res.json().catch(function () { return null; });
+            if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+            joinSavedAt = Date.now();
+            renderJoinGate(!!data.requireJoin, 'Saved to the live overlays', 'ok');
+          } catch (err) {
+            joinErrorAt = Date.now();
+            renderJoinGate(prev, 'Could not save: ' + (err && err.message ? err.message : 'Network error'), 'bad');
+          }
+          joinSaving = false;
+          refreshJoinGateAvailability();
+          checkHealth();
+        });
+      }
+
+      if (bgClearEl) {
+        bgClearEl.addEventListener('click', function () {
+          if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
+          renderBackground('clear');
+          saveBackground('clear');
+        });
+      }
+
+      if (bgColorEl) {
+        bgColorEl.addEventListener('input', function () {
+          var value = bgColorEl.value;
+          renderBackground(value);
+          if (bgTimer) clearTimeout(bgTimer);
+          bgTimer = setTimeout(function () {
+            bgTimer = null;
+            saveBackground(value);
+          }, 350);
+        });
+      }
+
+      if (bgSwatchesEl) {
+        bgSwatchesEl.addEventListener('click', function (e) {
+          var btn = e.target && e.target.closest ? e.target.closest('.bg-swatch') : null;
+          if (!btn || !btn.dataset.bg) return;
+          if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
+          renderBackground(btn.dataset.bg);
+          saveBackground(btn.dataset.bg);
+        });
+      }
+
+      function kindOf(ev) {
+        var t = String(ev.type || '').toLowerCase();
+        if (t === 'sub' || t === 'resub' || t === 'subgift' || t === 'submysterygift' || t === 'subscription' || t === 'giftsub') return 'sub';
+        if (t === 'bits' || t === 'cheer' || t === 'raid') return t === 'cheer' ? 'bits' : t;
+        return 'keyword';
+      }
+
+      function tagOf(ev) {
+        var t = kindOf(ev);
+        return t === 'keyword' ? 'CHAT' : t.toUpperCase();
+      }
+
+      function addLog(ev, response, error) {
+        if (emptyEl && emptyEl.parentNode) emptyEl.remove();
+        var entry = document.createElement('div');
+        entry.className = 'entry ' + (error ? 'bad' : 'ok');
+        entry.dataset.kind = kindOf(ev);
+        var top = document.createElement('div');
+        top.className = 'entry-top';
+        var tag = document.createElement('span');
+        tag.className = 'tag'; tag.textContent = tagOf(ev);
+        var when = document.createElement('span');
+        when.className = 'when'; when.textContent = new Date().toLocaleTimeString();
+        top.appendChild(tag); top.appendChild(when);
+        var what = document.createElement('div');
+        what.className = 'what';
+        var bits = [];
+        if (ev.user) bits.push(ev.user);
+        if (ev.type === 'bits' && ev.amount !== undefined) bits.push(ev.amount + ' bits');
+        if (ev.type === 'raid' && ev.amount !== undefined) bits.push(ev.amount + ' raiders');
+        if ((ev.type === 'resub' || ev.type === 'subgift') && ev.amount !== undefined) bits.push(ev.amount + ' months');
+        if (ev.type === 'submysterygift' && ev.amount !== undefined) bits.push(ev.amount + ' gifted subs');
+        if (ev.text) bits.push('“' + ev.text + '”');
+        what.textContent = (ev.type || 'event') + ' · ' + bits.join(' · ');
+        var meta = document.createElement('div');
+        meta.className = 'meta';
+        if (error) {
+          meta.textContent = 'Failed: ' + error + ' · sent ' + pretty(ev);
+        } else {
+          var delivered = response && typeof response.delivered === 'number' ? response.delivered : 0;
+          meta.textContent = 'Delivered to ' + delivered + ' overlay' + (delivered === 1 ? '' : 's') + ' · sent ' + pretty(ev);
+        }
+        entry.appendChild(top); entry.appendChild(what); entry.appendChild(meta);
+        logEl.insertBefore(entry, logEl.firstChild);
+        while (logEl.children.length > 30) logEl.removeChild(logEl.lastChild);
+      }
+
+      async function send(ev) {
+        try {
+          var res = await timedFetch(API + '/event', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(ev)
+          }, 8000);
+          var data = await res.json().catch(function () { return null; });
+          if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+          addLog(ev, data, null);
+          checkHealth();
+        } catch (err) {
+          addLog(ev, null, err && err.message ? err.message : 'Network error');
+          checkHealth();
+        }
+      }
+
+      document.querySelectorAll('.preset').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var ev;
+          try { ev = JSON.parse(btn.dataset.event); } catch (err) { return; }
+          send(ev);
+        });
+      });
+
+      var fType = $('fType'), amountField = $('amountField'), textField = $('textField');
+      function syncFields() {
+        var t = fType.value;
+        var needsAmount = (t === 'bits' || t === 'raid' || t === 'resub' || t === 'subgift' || t === 'submysterygift');
+        amountField.hidden = !needsAmount;
+        textField.hidden = (t !== 'keyword');
+      }
+      fType.addEventListener('change', syncFields);
+      syncFields();
+
+      $('customForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var type = fType.value;
+        var ev = { type: type };
+        var user = $('fUser').value.trim();
+        if (user) ev.user = user;
+        if (type === 'bits' || type === 'raid' || type === 'resub' || type === 'subgift' || type === 'submysterygift') {
+          var amount = Number($('fAmount').value);
+          if (!Number.isFinite(amount) || amount < 0) amount = 0;
+          ev.amount = amount;
+        }
+        if (type === 'keyword') {
+          var text = $('fText').value.trim();
+          if (!text) { $('fText').focus(); return; }
+          ev.text = text;
+        }
+        send(ev);
+      });
+
+      $('clearLog').addEventListener('click', function () {
+        logEl.replaceChildren();
+        var empty = document.createElement('div');
+        empty.className = 'empty'; empty.id = 'emptyLog'; empty.textContent = 'No events sent yet. Try a quick test.';
+        logEl.appendChild(empty);
+        emptyEl = empty;
+      });
+
+      $('copyCurl').addEventListener('click', async function () {
+        var text = $('curlExample').textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          $('copyCurl').textContent = 'Copied!';
+        } catch (err) {
+          $('copyCurl').textContent = 'Select and copy';
+        }
+        setTimeout(function () { $('copyCurl').textContent = 'Copy curl'; }, 1600);
+      });
+
+      $('endpoint').textContent = (API || location.origin) + '/event';
+      renderJoinGate(true);
+      refreshJoinGateAvailability();
+      renderBackground('clear');
+      refreshBgAvailability();
+      refreshTwitchAvailability();
+      setTwitchStatus('', '');
+      renderBrand();
+      loadBrand();
+      updateButtons();
+      checkHealth();
+      var healthTimer = null;
+      function healthTick() {
+        healthTimer = null;
+        if (document.hidden) return;
+        checkHealth();
+        healthTimer = setTimeout(healthTick, 3000);
+      }
+      healthTimer = setTimeout(healthTick, 3000);
+      // Stop polling while the tab is hidden; refresh at once when it comes back.
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          if (healthTimer) { clearTimeout(healthTimer); healthTimer = null; }
+        } else {
+          checkHealth();
+          if (!healthTimer) healthTimer = setTimeout(healthTick, 3000);
+        }
+      });
+    })();
+  </script>
+
+  <script>
+    // Tutorial card: step checkboxes, collapse state, reset, copy URL, and the header button.
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'chatsnake.tutorial.v1';
+      var card = document.getElementById('tutorial');
+      var body = document.getElementById('tutorialBody');
+      var stepsList = document.getElementById('tutorialSteps');
+      var toggleBtn = document.getElementById('tutorialToggle');
+      var resetBtn = document.getElementById('tutorialReset');
+      var progressEl = document.getElementById('tutorialProgress');
+      var openBtn = document.getElementById('openTutorial');
+      var titleEl = document.getElementById('tutorialTitle');
+      if (!card || !body || !stepsList) return;
+
+      var boxes = Array.prototype.slice.call(stepsList.querySelectorAll('input[type="checkbox"][data-step]'));
+      var total = boxes.length;
+      var state = { done: {}, collapsed: false };
+
+      function loadState() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return;
+          if (parsed.done && typeof parsed.done === 'object') {
+            for (var i = 0; i < total; i++) {
+              var id = boxes[i].dataset.step;
+              if (parsed.done[id] === true) state.done[id] = true;
+            }
+          }
+          state.collapsed = parsed.collapsed === true;
+        } catch (err) { /* storage blocked or bad data: keep defaults */ }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ done: state.done, collapsed: state.collapsed }));
+        } catch (err) { /* storage blocked: progress lasts for this page view only */ }
+      }
+
+      function rowFor(box) {
+        if (box.closest) return box.closest('.tutorial-step');
+        var node = box.parentNode;
+        while (node && node !== stepsList) {
+          if (node.className && String(node.className).indexOf('tutorial-step') !== -1) return node;
+          node = node.parentNode;
+        }
+        return null;
+      }
+
+      function render() {
+        var doneCount = 0;
+        for (var i = 0; i < total; i++) {
+          var box = boxes[i];
+          var id = box.dataset.step;
+          var done = state.done[id] === true;
+          box.checked = done;
+          var row = rowFor(box);
+          if (row) row.classList.toggle('done', done);
+          if (done) doneCount++;
+        }
+        if (progressEl) {
+          progressEl.textContent = doneCount + ' / ' + total + ' steps done';
+          progressEl.classList.toggle('done', total > 0 && doneCount === total);
+        }
+        body.hidden = state.collapsed;
+        if (toggleBtn) {
+          toggleBtn.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+          toggleBtn.textContent = state.collapsed ? 'Expand' : 'Collapse';
+        }
+      }
+
+      function focusTitle(scroll) {
+        if (titleEl) {
+          try { titleEl.focus({ preventScroll: true }); }
+          catch (err) { try { titleEl.focus(); } catch (e2) { /* ignore */ } }
+        }
+        if (!scroll) return;
+        var reduce = false;
+        try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (err) {}
+        try { card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); }
+        catch (err) { try { card.scrollIntoView(true); } catch (e2) { /* ignore */ } }
+      }
+
+      stepsList.addEventListener('change', function (e) {
+        var box = e.target;
+        if (!box || box.type !== 'checkbox' || !box.dataset || !box.dataset.step) return;
+        if (box.checked) state.done[box.dataset.step] = true;
+        else delete state.done[box.dataset.step];
+        render();
+        saveState();
+      });
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          state.collapsed = !state.collapsed;
+          render();
+          saveState();
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          state.done = {};
+          state.collapsed = false;
+          try { window.localStorage.removeItem(STORAGE_KEY); } catch (err) {}
+          render();
+        });
+      }
+
+      if (openBtn) {
+        openBtn.addEventListener('click', function () {
+          if (state.collapsed) {
+            state.collapsed = false;
+            render();
+            saveState();
+          }
+          focusTitle(true);
+        });
+      }
+
+      var copyBtn = document.getElementById('copyObsUrl');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var text = copyBtn.getAttribute('data-copy') || '';
+          var timer = null;
+          function show(label) {
+            copyBtn.textContent = label;
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function () { copyBtn.textContent = 'Copy URL'; }, 1600);
+          }
+          function fallback() {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.left = '-9999px';
+              ta.style.top = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              var ok = document.execCommand('copy');
+              document.body.removeChild(ta);
+              show(ok ? 'Copied!' : 'Copy failed');
+            } catch (err) { show('Copy failed'); }
+          }
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(function () { show('Copied!'); }, fallback);
+          } else {
+            fallback();
+          }
+        });
+      }
+
+      loadState();
+      render();
+    })();
+  </script>
+</body>
+</html>
