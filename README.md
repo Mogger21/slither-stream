@@ -16,9 +16,21 @@ The background is clear (fully transparent) by default. There is no fill and no 
 
 The page also opens from a local file. Add `?relay=http://127.0.0.1:8787` to connect it to the relay. The relay serves the overlay, the test panel (`/panel`), and the event stream on one port.
 
+### Browser-only version (no install, no launcher)
+
+The same overlay runs from a web link with no relay, no exe, and no local program. Each page reads public Twitch chat itself over WebSocket (`twitch-direct.js`) and keeps its settings in the browser.
+
+- **Overlay URL:** `https://mogger21.github.io/slither-stream/?relay=1&channel=yourchannel` — add it to OBS as a Browser Source (width 1920, height 1080). Put your Twitch name in `channel=`.
+- **Control panel:** `https://mogger21.github.io/slither-stream/panel.html`. The header shows **Browser mode — no launcher needed**. You can change the join gate, the background, and the Twitch username there.
+- **OBS and browser storage are separate.** The panel saves settings in the browser where it runs. An OBS Browser Source has its own storage, so give it its settings in the URL: `?channel=YourName` (reads chat and sets the site name), `?bg=clear` or `?bg=101820` (background), `?join=0` (plain chat can join without typing join). Without `?join=`, the join gate uses `chatArena.requireJoin` from `config.js` (on by default).
+- **Top-left badge:** the overlay shows **CHAT LIVE #name** when it reads chat, **CHAT CONNECTING…** while it connects, and **CHAT OFFLINE** when no channel is set or Twitch is not reachable.
+- **Relay is still better when you have it.** The relay keeps its own live settings, delivers panel changes to OBS at once, and gives `/api/health` and `/event` for tests and bots. When a relay answers on `/api/health`, the overlay uses it. When no relay answers (GitHub Pages, any static host, or `file://`), the page switches to browser-only mode on its own. Add `?relay=off` to force browser-only mode.
+- **Same Twitch limit:** browser mode reads public chat, bits, subs, resubs, gifted subs, community gifts, and raids from Twitch chat. Follows and channel point redeems still need a bot and the relay.
+- **Static hosting:** any static host works. Upload `index.html`, `style.css`, `game.js`, `config.js`, `sfx.js`, `twitch-direct.js`, and `panel.html`. GitHub Pages serves them from the `main` branch of the GitHub repository.
+
 ### Windows exe (easiest setup)
 
-`ChatSnake.exe` is the relay itself, built as one Windows program. It needs no Bun and no Node.js. Keep it in the same folder as `index.html`, `style.css`, `game.js`, `config.js`, `sfx.js`, and `panel.html`.
+`ChatSnake.exe` is the relay itself, built as one Windows program. It needs no Bun and no Node.js. Keep it in the same folder as `index.html`, `style.css`, `game.js`, `config.js`, `sfx.js`, `twitch-direct.js`, and `panel.html`.
 
 - Double-click `ChatSnake.exe`. It starts the relay on port 8787 and opens the control panel in your browser.
 - For Twitch chat, run `start-relay.cmd` instead. It asks for your channel name, then starts `ChatSnake.exe`.
@@ -46,6 +58,7 @@ The top card of the control panel (`/panel`) is **Twitch channel**. Type your Tw
 - Leave the box empty and click **Save** to turn chat reading off.
 - If `STREAMER_NAME` is not set, the site title uses the saved username too (for example `Maddogo_66 ChatSnake`).
 - The relay saves the username in a small file `chatsnake-settings.json` next to the relay (or `ChatSnake.exe`), so it comes back on the next start. If that folder is read-only, the value stays in memory. `TWITCH_CHANNEL=yourchannel` still sets the starting channel and wins over the saved value.
+- In browser-only mode (no relay), the panel saves the username, join gate, and background in the browser under the localStorage key `chatsnake.settings.v1` instead. Overlays in the same browser follow these settings at once. Give an OBS Browser Source the channel in its URL (`?channel=name`).
 
 ## Tutorial in the control panel
 
@@ -240,7 +253,7 @@ Sound is made in the browser with Web Audio. It needs no audio files and no extr
 - `world`: orb counts, speeds, boost drain, minimum length to boost, and `ambientValue` (value range of random spawn orbs). `ambientOrbs` and `maxOrbs` are base values for the base arena; both scale up as the map grows. Orbs dropped by a dead snake use 2.8 to 10 in `game.js`. Orbs stay still and are eaten when a head runs over them: tiny magnet `orbMagnetBase` (6), `orbMagnetPerRadius` (0.2), weak pull `orbPullImpulse` (600), `orbPullMaxSpeed` (150), eat radius `orbEatSnakeFactor` (1.25) times snake radius plus `orbEatOrbFactor` (0.95) times orb radius. Bot orb rewards: `ambientBotValueFactor` (0.5) for random spawn orbs, `killBotValueFactor` (1.5) for orbs from dead snakes, capped at `botKillValueCap` (11.5) per orb.
 - `camera`: zoom range, `viewerHoldSeconds` (how long the camera stays on one viewer snake), and `focusGapSeconds` (while a viewer is on camera, chat switches the camera to a different viewer at most this often; default 2 seconds).
 - `ui`: HUD (`hud`), `background` (overlay background behind the arena: `'clear'` for transparent or a hex color such as `'#101820'`, default `'clear'`), `leaderboardSize`, toast time (`toastSeconds`), `hintSeconds`, and the kill feed: `killFeed` (show recent kills, default true), `killFeedSeconds` (how long each kill row stays, default 6), `killFeedMax` (most rows at once, default 5).
-- `events.relay`: `null` auto-connects when served by the relay, `'off'` disables it.
+- `events.relay`: `null` uses the relay when `/api/health` answers, and switches to browser-only mode (direct Twitch chat plus browser settings) when no relay answers. `'off'` forces browser-only mode.
 - `events.rules`: alert mappings. Each rule has `on` (any event type: `sub`, `resub`, `subgift`, `submysterygift`, `bits`, `raid`, `follow`, `redeem`, `keyword`), `match` (optional regex on the message text), `label`, and `actions` (`orbs`, `boost`, `nameSnake`). The default rules for all of these types are already in `config.js`.
 
 ## Sending events yourself
@@ -272,6 +285,7 @@ SlitherWidget.getState();
 | --- | --- |
 | `index.html`, `style.css`, `game.js`, `config.js`, `sfx.js` | The overlay |
 | `sfx.js` | Small Web Audio sound effects engine, no audio files |
+| `twitch-direct.js` | Browser-only Twitch chat reader (anonymous WebSocket, no relay or exe) |
 | `relay.mjs` | Local event relay, static file server, optional Twitch chat reader |
 | `panel.html` | Control panel at `/panel` (tutorial, Twitch channel, settings, quick tests) |
 | `start-relay.cmd`, `start-relay.sh` | Launchers that find ChatSnake.exe, Bun, or Node and start the relay |
@@ -297,6 +311,8 @@ The game and relay are tuned to stay smooth with hundreds of snakes:
 - **`!nobang` does nothing.** Only the broadcaster or a Twitch moderator can use it. Check that the viewer has a mod badge in your channel.
 - **The overlay is black.** The page background is clear (transparent) by default; black comes from OBS or the page behind it. Set the Browser Source to a transparent background, open the overlay URL in a normal browser tab to test, or click **Clear** in the control panel **Overlay background** card (or add `?bg=clear` to the URL). To get a color on purpose, pick one in that card.
 - **Events show offline.** The relay is not reachable, or its port is blocked. Keep the relay window open and check `/api/health`.
+- **CHAT OFFLINE in the top-left corner (browser-only mode).** The overlay has no channel to read. Add `?channel=yourname` to the overlay URL, or save your Twitch username in the panel on the same origin and reload. Check that the Twitch name is right.
+- **OBS does not follow the panel changes in browser-only mode.** OBS keeps its own browser storage, separate from your normal browser. Put `?channel=yourname`, `?bg=clear`, and `?join=0` in the OBS Browser Source URL. The relay version pushes panel changes to OBS live.
 - **The name still shows ChatSnake only.** Set `brand.streamer` in `config.js`, add `?channel=YourName` to the URL, type your Twitch username in the control panel, or start the relay with `STREAMER_NAME=YourName` (or `TWITCH_CHANNEL=yourchannel`). Check `http://127.0.0.1:8787/api/brand` to see the current name.
 - **The snake does not boost.** Viewers need length above 13 to boost, and each boost has a short cooldown.
 
@@ -304,6 +320,6 @@ The game and relay are tuned to stay smooth with hundreds of snakes:
 
 - The page is a clean-room remake with no Slither.io art, logos, or source code.
 - The arena uses spatial grids for orbs, snake heads, and collisions, and prunes steering checks, so it stays fast with hundreds of joined viewers.
-- The relay reads public Twitch chat and keeps messages only in memory. It does not write chat to disk.
+- The relay reads public Twitch chat and keeps messages only in memory. It does not write chat to disk. Browser-only mode also reads public Twitch chat as an anonymous, read-only user and sends no chat messages.
 - The relay binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` only on a trusted network or behind a tunnel.
 - `127.0.0.1` means the computer running the relay. OBS on the same PC reaches it directly.

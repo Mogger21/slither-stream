@@ -120,6 +120,7 @@ const STATIC_ROUTES = new Map([
   ['/style.css', { file: 'style.css', type: 'text/css; charset=utf-8' }],
   ['/config.js', { file: 'config.js', type: 'text/javascript; charset=utf-8' }],
   ['/sfx.js', { file: 'sfx.js', type: 'text/javascript; charset=utf-8' }],
+  ['/twitch-direct.js', { file: 'twitch-direct.js', type: 'text/javascript; charset=utf-8' }],
   ['/game.js', { file: 'game.js', type: 'text/javascript; charset=utf-8' }],
   ['/panel', { file: 'panel.html', type: 'text/html; charset=utf-8' }],
   ['/panel.html', { file: 'panel.html', type: 'text/html; charset=utf-8' }],
@@ -938,7 +939,7 @@ server.listen(PORT, HOST, () => {
   console.log(`Panel:   http://${HOST}:${PORT}/panel`);
   console.log(`Events:  POST http://${HOST}:${PORT}/event (SSE: /events)`);
   if (!existsSync(join(ROOT, 'index.html'))) {
-    console.warn(`[relay] Overlay files not found in ${ROOT}. Keep index.html, game.js, style.css, config.js, sfx.js, and panel.html next to the relay.`);
+    console.warn(`[relay] Overlay files not found in ${ROOT}. Keep index.html, game.js, style.css, config.js, sfx.js, twitch-direct.js, and panel.html next to the relay.`);
   }
   if (twitchList.length) {
     console.log(`Twitch:  reading ${twitchList.map((channel) => '#' + channel).join(', ')} as an anonymous reader`);

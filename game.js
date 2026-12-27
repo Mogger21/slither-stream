@@ -1093,9 +1093,13 @@
     } catch (err) { /* page background is optional */ }
   }
   let requireJoin = CHAT_CFG.requireJoin !== false;
+  // ?join=0 (or ?join=1) in the page URL pins the join gate for one overlay.
+  const joinParam = params.get('join');
+  const joinPinnedUrl = joinParam === null ? null : !/^(0|false|off|no|none)$/i.test(joinParam.trim());
   // Live join-gate toggle. The relay sends { type: 'settings', requireJoin } when the
-  // streamer flips the switch in the control panel.
+  // streamer flips the switch in the control panel. Browser mode also sends it.
   function setRequireJoin(on) {
+    if (joinPinnedUrl !== null) on = joinPinnedUrl;
     requireJoin = !!on;
     try {
       if (dom && dom.arenaHelp) {
@@ -2791,11 +2795,39 @@
     }, ttl);
   }
 
-  // ---- Relay (SSE) ----
+  // ---- Live events: relay when it answers, else direct Twitch (browser-only) ----
+  // Browser-only mode runs with no relay and no exe: the page reads public Twitch
+  // chat itself (twitch-direct.js) and keeps settings in localStorage, shared with
+  // the control panel through a BroadcastChannel on the same origin.
+  const LOCAL_SETTINGS_KEY = 'chatsnake.settings.v1';
+  const SETTINGS_CHANNEL = 'chatsnake-settings';
   let relayBase = null;
   let relayConfigured = false;
   let relayConnected = false;
   let eventSource = null;
+  let browserMode = false;
+  let settingsChannel = null;
+  let twitchReader = null;
+  let directChatStatus = 'off';
+  let directChatChannel = '';
+
+  function readLocalSettings() {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_SETTINGS_KEY);
+      if (!raw) return {};
+      const data = JSON.parse(raw);
+      return data && typeof data === 'object' ? data : {};
+    } catch (err) { return {}; }
+  }
+
+  function cleanChannelName(value) {
+    const raw = String(value == null ? '' : value).trim()
+      .replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '')
+      .replace(/^[@#]+/, '')
+      .replace(/\/+$/, '')
+      .toLowerCase();
+    return /^[a-z0-9_]{2,25}$/.test(raw) ? raw : '';
+  }
 
   function resolveRelay() {
     let raw = params.get('relay');
@@ -2811,22 +2843,108 @@
     return raw.replace(/\/+$/, '').replace(/\/events$/i, '');
   }
 
-  function setRelayStatus(live) {
+  function setRelayStatus(live, label) {
     relayConnected = !!live;
     const el = dom.relayStatus;
     if (!el) return;
-    if (!relayConfigured) { el.hidden = true; return; }
+    if (!relayConfigured && !browserMode) { el.hidden = true; return; }
     el.hidden = false;
     el.dataset.state = live ? 'live' : 'offline';
-    if (dom.relayStatusText) dom.relayStatusText.textContent = live ? 'EVENTS LIVE' : 'EVENTS OFFLINE';
+    if (dom.relayStatusText) dom.relayStatusText.textContent = label || (live ? 'EVENTS LIVE' : 'EVENTS OFFLINE');
   }
 
-  function setupRelay() {
-    relayBase = resolveRelay();
-    relayConfigured = !!relayBase;
-    if (!relayConfigured) { setRelayStatus(false); return; }
+  function browserChannel() {
+    return cleanChannelName(params.get('channel') || params.get('streamer'))
+      || cleanChannelName(readLocalSettings().twitchChannel)
+      || cleanChannelName(brandState.streamer)
+      || '';
+  }
+
+  function showChatStatus() {
+    if (!browserMode) return;
+    const ch = directChatChannel;
+    if (directChatStatus === 'live') setRelayStatus(true, 'CHAT LIVE' + (ch ? ' #' + ch : ''));
+    else if (directChatStatus === 'connecting' || directChatStatus === 'reconnecting') setRelayStatus(false, 'CHAT CONNECTING…');
+    else if (directChatStatus === 'unsupported') setRelayStatus(false, 'CHAT NOT SUPPORTED');
+    else setRelayStatus(false, 'CHAT OFFLINE');
+  }
+
+  function applyBrowserSettings(settings) {
+    if (!settings || typeof settings !== 'object') return;
+    if (typeof settings.requireJoin === 'boolean') setRequireJoin(settings.requireJoin);
+    if (typeof settings.background === 'string') setBackground(settings.background);
+  }
+
+  // Without ?channel= or config brand.streamer, the saved Twitch name becomes the site name.
+  function brandFromChat() {
+    if (brandState.pinnedUrl || brandState.pinnedConfig) return;
+    const next = cleanBrand(browserChannel(), '');
+    if (next && brandState.streamer !== next) { brandState.streamer = next; applyBrand(); }
+  }
+
+  function startDirectChat() {
+    if (!browserMode) return;
+    brandFromChat();
+    directChatChannel = browserChannel();
+    if (typeof window.ChatSnakeTwitchReader === 'undefined') {
+      directChatStatus = 'unsupported';
+      showChatStatus();
+      return;
+    }
+    if (!twitchReader) {
+      twitchReader = window.ChatSnakeTwitchReader.create({
+        onEvent: ev => triggerEvent(ev),
+        onStatus: (status, ch) => {
+          directChatStatus = status;
+          if (ch) directChatChannel = ch;
+          showChatStatus();
+        }
+      });
+    }
+    twitchReader.setChannel(directChatChannel);
+    if (!directChatChannel) { directChatStatus = 'off'; showChatStatus(); }
+  }
+
+  function refreshBrowserSettings() {
+    if (!browserMode) return;
+    applyBrowserSettings(readLocalSettings());
+    if (!twitchReader) { startDirectChat(); return; }
+    if (browserChannel() !== twitchReader.getChannel()) startDirectChat();
+  }
+
+  function enterBrowserMode() {
+    if (browserMode) return;
+    browserMode = true;
+    relayConfigured = false;
+    applyBrowserSettings(readLocalSettings());
+    if (!settingsChannel) {
+      try {
+        if (typeof BroadcastChannel === 'function') {
+          settingsChannel = new BroadcastChannel(SETTINGS_CHANNEL);
+          settingsChannel.onmessage = (e) => {
+            const data = e && e.data;
+            if (!data || typeof data !== 'object') return;
+            if (data.type === 'settings') {
+              applyBrowserSettings(data.settings);
+              if (data.twitchChannel !== undefined) startDirectChat();
+            } else if (data.type === 'event' && data.event) {
+              triggerEvent(data.event);
+            }
+          };
+        }
+      } catch (err) { settingsChannel = null; }
+      window.addEventListener('storage', (e) => {
+        if (e.key === LOCAL_SETTINGS_KEY) refreshBrowserSettings();
+      });
+      window.addEventListener('focus', refreshBrowserSettings);
+    }
+    startDirectChat();
+    showChatStatus();
+  }
+
+  function startRelayStream() {
     setRelayStatus(false);
-    if (typeof EventSource === 'undefined') return;
+    if (typeof EventSource === 'undefined') { enterBrowserMode(); return; }
     try {
       eventSource = new EventSource(relayBase + '/events');
       const syncSettings = () => {
@@ -2848,12 +2966,40 @@
       };
     } catch (err) {
       eventSource = null;
-      setRelayStatus(false);
+      enterBrowserMode();
     }
+  }
+
+  function setupRelay() {
+    relayBase = resolveRelay();
+    relayConfigured = !!relayBase;
+    if (!relayConfigured) { enterBrowserMode(); return; }
+    setRelayStatus(false);
+    // Is a relay really there? A static host (GitHub Pages) answers /api/health
+    // with 404; a stopped relay refuses the connection. Both mean: browser-only.
+    let settled = false;
+    const fallback = () => { if (settled) return; settled = true; enterBrowserMode(); };
+    try {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = window.setTimeout(() => {
+        try { if (ctl) ctl.abort(); } catch (err) { /* ignore */ }
+        fallback();
+      }, 2500);
+      fetch(relayBase + '/api/health', ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+        .then(r => {
+          window.clearTimeout(timer);
+          if (settled) return;
+          if (r && r.ok) { settled = true; startRelayStream(); }
+          else fallback();
+        })
+        .catch(() => { window.clearTimeout(timer); fallback(); });
+    } catch (err) { fallback(); }
   }
 
   window.addEventListener('pagehide', () => {
     if (eventSource) { try { eventSource.close(); } catch (e) { /* ignore */ } eventSource = null; }
+    if (twitchReader) { try { twitchReader.close(); } catch (e) { /* ignore */ } twitchReader = null; }
+    if (settingsChannel) { try { settingsChannel.close(); } catch (e) { /* ignore */ } settingsChannel = null; }
   });
 
   // ---- Public API ----
@@ -2874,6 +3020,8 @@
         huntBoostCooldown: BOT_VIEWER_BOOST_CD, clutchChance: BOT_VIEWER_CLUTCH
       },
       relay: { configured: relayConfigured, connected: relayConnected, url: relayBase },
+      browser: browserMode,
+      chat: browserMode ? { mode: 'browser', channel: directChatChannel, status: directChatStatus } : { mode: 'relay' },
       cameraTarget: camSnake ? {
         name: camSnake.name, isViewer: !!camSnake.isViewer, score: Math.round(camSnake.score * 10) / 10,
         rank, kills: camSnake.kills || 0

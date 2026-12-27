@@ -4,7 +4,7 @@
  * Event rules are at the bottom under `events.rules`.
  */
 window.SLITHER_CONFIG = {
-  version: '1.22.0',
+  version: '1.23.0',
 
   /* Site name shown on the overlay, the control panel, the browser tab, and the relay log.
      title = streamer + gameName (for example "Maddogo_66 ChatSnake").
@@ -205,9 +205,11 @@ window.SLITHER_CONFIG = {
   },
 
   events: {
-    /* Leave null to auto-connect when served by relay.mjs.
+    /* Leave null to auto-connect when served by relay.mjs. When no relay answers
+       (GitHub Pages, any static host, or a local file), the page runs browser-only:
+       it reads public Twitch chat itself with twitch-direct.js.
        From a local file, use ?relay=http://127.0.0.1:8787
-       Set 'off' to disable. */
+       Set 'off' to force browser-only mode. */
     relay: null,
     /* Twitch events from the relay: sub (new sub), resub, subgift (one gifted sub),
        submysterygift (community gift batch), bits (cheer), raid. Follows and channel
