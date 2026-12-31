@@ -390,11 +390,13 @@
                     <tr><td>Emoji-only chat (for example 🔥🔥🔥)</td><td>+25 length and a 1 s boost instead of +10 length. 8 s cooldown per viewer; during the cooldown it gives the normal +10 length.</td></tr>
                     <tr><td><code>boost</code>, <code>go</code>, <code>zoom</code>, <code>speed</code></td><td>Free 1.3 s boost. Needs length above 13. 2.5 s cooldown.</td></tr>
                     <tr><td><code>orbs</code>, <code>orb</code>, <code>food</code>, <code>feed</code>, <code>snack</code></td><td>5 golden orbs near that snake. 20 s cooldown.</td></tr>
+                    <tr><td><code>kill all clankers</code> (cheat code)</td><td>Kills every bot snake only (never viewer snakes) and gives all their points to the chatter. Works with or without <code>!</code>.</td></tr>
                     <tr><td><code>!nobang off</code> / <code>!nobang on</code> (mods only)</td><td>Commands need <code>!</code> / commands work without <code>!</code>.</td></tr>
                     <tr><td>Plain chat before joining</td><td>Does nothing while the join switch is on.</td></tr>
                   </tbody>
                 </table>
               </div>
+              <p class="tutorial-note">Cheat code: <code>kill all clankers</code> kills every bot snake only and gives all their points to the chatter.</p>
             </div>
 
             <div class="tutorial-block">
@@ -475,10 +477,13 @@
 
         <section class="card">
           <h2>Quick tests</h2>
-          <p class="lead">Click a button to send that event to every connected overlay. With the join requirement on (switch above), a chatter must type <code>join</code> (or <code>play</code> / <code>start</code>) before they get a snake; plain chat from someone who never joined does nothing. To let plain chat join viewers, turn the switch off. After joining, normal chat shows a bubble on their snake, adds 10 length to their snake, and moves the camera to that snake. An emoji-only message (only emoji, or only Twitch emotes) gives 25 length and a 1s boost instead (8s cooldown), and commands never add length. Every snake steers itself with AI. Chat commands work without <code>!</code>. Moderators can toggle the <code>!</code> rule with <code>!nobang on</code> or <code>!nobang off</code>.</p>
+          <p class="lead">Click a button to send that event to every connected overlay. With the join requirement on (switch above), a chatter must type <code>join</code> (or <code>play</code> / <code>start</code>) before they get a snake; plain chat from someone who never joined does nothing. To let plain chat join viewers, turn the switch off. After joining, normal chat shows a bubble on their snake, adds 10 length to their snake, and moves the camera to that snake. An emoji-only message (only emoji, or only Twitch emotes) gives 25 length and a 1s boost instead (8s cooldown), and commands never add length. Every snake steers itself with AI. Chat commands work without <code>!</code>. Moderators can toggle the <code>!</code> rule with <code>!nobang on</code> or <code>!nobang off</code>. Cheat code: <code>kill all clankers</code> kills every bot snake only and gives all their points to the chatter.</p>
           <div class="presets" id="presets">
             <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"join"}'>
               <span class="tag">CHAT</span><span class="txt"><strong>Mia: join</strong><small>Mia joins with her own AI snake (no ! needed; also play, start)</small></span>
+            </button>
+            <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"kill all clankers"}'>
+              <span class="tag">CHAT</span><span class="txt"><strong>Mia: kill all clankers</strong><small>Cheat code: kills every bot snake only and gives all their points to Mia</small></span>
             </button>
             <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Kai","text":"hello chat!"}'>
               <span class="tag">CHAT</span><span class="txt"><strong>Kai: hello chat!</strong><small>Kai did not type join, so this does nothing</small></span>

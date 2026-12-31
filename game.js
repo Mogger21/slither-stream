@@ -33,7 +33,8 @@
     fearRatio: 1.25, fearRange: 200, hazardMargin: 1.35,
     aimSmoothing: 6, encircleEdge: 1.25, encircleRange: 520, orbitRadiusFactor: 3.4,
     orbBoostMinValue: 5, orbBoostRange: 320, feastSeconds: 8,
-    smallRiskyHuntChance: 0.5, riskyHuntRange: 1600, riskyHuntMinEdge: 1.12
+    smallRiskyHuntChance: 0.5, riskyHuntRange: 1600, riskyHuntMinEdge: 1.12,
+    viewerFoodTurn: 70, viewerFoodLagSeconds: 1.6, viewerFoodSkipSeconds: 3, viewerFoodChainRange: 520
   }, CFG.bots || {});
   const COLL_CFG = Object.assign({ headOnFactor: 0.97, headOnSizeEdge: 1.12, headBodyHeadFactor: 0.94, headBodyBodyFactor: 0.97 }, CFG.collision || {});
   const CHAT_CFG = Object.assign({
@@ -115,6 +116,12 @@
   const BOT_VIEWER_DRAIN = clamp(cfgNum(BOTS_CFG.viewerBoostDrainFactor, 0.6), 0.3, 1.5);
   const BOT_VIEWER_BOOST_CD = clamp(cfgNum(BOTS_CFG.viewerHuntBoostCooldownFactor, 0.5), 0.3, 1.5);
   const BOT_VIEWER_CLUTCH = clamp(cfgNum(BOTS_CFG.viewerClutchChanceBonus, 2), 0.5, 2);
+  // Viewer-only food pathfinding: turn cost for off-axis dots, how long a dot may
+  // stay out of reach before the viewer drops it, and how far it chains dots.
+  const BOT_VIEWER_FOOD_TURN = clamp(cfgNum(BOTS_CFG.viewerFoodTurn, 70), 0, 300);
+  const BOT_VIEWER_FOOD_LAG = clamp(cfgNum(BOTS_CFG.viewerFoodLagSeconds, 1.6), 0.4, 6);
+  const BOT_VIEWER_FOOD_SKIP = clamp(cfgNum(BOTS_CFG.viewerFoodSkipSeconds, 3), 0.5, 12);
+  const BOT_VIEWER_FOOD_CHAIN = clamp(cfgNum(BOTS_CFG.viewerFoodChainRange, 520), 0, 1400);
   const BOT_FEAR_RATIO = Math.max(1, cfgNum(BOTS_CFG.fearRatio, 1.25));
   const BOT_FEAR_RANGE = Math.max(80, cfgNum(BOTS_CFG.fearRange, 200));
   const BOT_HAZARD_MARGIN = clamp(cfgNum(BOTS_CFG.hazardMargin, 1.35), 1, 2.5);
@@ -1109,8 +1116,9 @@
     } catch (err) { /* HUD is optional */ }
   }
   const MOD_TOGGLE_RE = /^!nobang(?:\s+(on|off))?$/i;
+  const CLANKER_CHEAT_RE = /^!?\s*kill\s+all\s+clankers!?\s*$/i;
   const ARENA_COMMAND_RE = /^!?(?:play|join|start|boost|go|zoom|speed|orbs?|food|feed|snack)$/i;
-  const isArenaCommand = (text) => ARENA_COMMAND_RE.test(text) || MOD_TOGGLE_RE.test(text);
+  const isArenaCommand = (text) => ARENA_COMMAND_RE.test(text) || MOD_TOGGLE_RE.test(text) || CLANKER_CHEAT_RE.test(text);
   function joinedViewer(user) {
     const key = sanitizeName(user).toLowerCase();
     return key ? viewers.get(key) || null : null;
@@ -1160,6 +1168,36 @@
       sfx('toggle');
       const details = [commandsWithoutBang ? 'Commands now work without !' : 'Commands now need ! again'];
       return { ok: true, matched: true, applied: true, ruleId: 'arena-admin', label: 'MOD', headline: user, details };
+    }
+    if (CLANKER_CHEAT_RE.test(text)) {
+      // Cheat code: kill every bot snake only (never a viewer snake) and give all
+      // of the killed bots' points to the chatter who typed it.
+      const info = ensureViewer(user);
+      const rec = info ? info.rec : null;
+      if (!rec) return { ok: true, matched: true, applied: false, ruleId: 'arena-cheat' };
+      rec.lastActiveAt = gameTime;
+      focusViewer(rec);
+      const killer = rec.snake && rec.snake.alive ? rec.snake : null;
+      const targets = bots.filter(b => b && b.alive && !b.isViewer);
+      let killed = 0, points = 0;
+      for (let i = 0; i < targets.length; i++) {
+        const b = targets[i];
+        if (!b || !b.alive || b.isViewer) continue;
+        points += b.score;
+        killed++;
+        killSnake(b, killer);
+      }
+      points = Math.round(points * 10) / 10;
+      if (points > 0) {
+        if (rec.snake && rec.snake.alive) rec.snake.score += points;
+        else rec.pendingScore = Math.max(0, rec.pendingScore || 0) + points;
+      }
+      if (killed > 0) sfx('kill');
+      const details = [
+        `Killed ${killed} bot${killed === 1 ? '' : 's'}`,
+        `+${formatNum(points)} points`
+      ];
+      return { ok: true, matched: true, applied: killed > 0 || points > 0, ruleId: 'arena-cheat', label: 'CHEAT', headline: rec.name, details };
     }
     if (arenaMatch(text, 'play|join|start')) {
       const info = ensureViewer(user);
@@ -1342,6 +1380,7 @@
       feast: null, feastUntil: 0, feastStart: 0, alone: false, nextHuntBoostAt: 0, orbitDir: 0, risky: false, foodUntil: 0,
       ringAngle: 0, ringLastAng: 0, ringClosed: false, ringUntil: 0, ringR: 0, ringLoop: false,
       foodDetour: null, foodStuck: 0, foodCheckAt: 0, skipOrb: null, skipUntil: 0,
+      foodNext: null, foodWatchFor: null, foodAvgDist: 0, foodAvg0: 0, foodBestDist: 0, foodWatchAt: 0, foodAvgAt: 0,
       clutch: null, clutchUntil: 0, clutchCooldownUntil: 0, clutchCheckAt: 0, dodgeSide: 1, lungeCooldownUntil: 0
     };
   }
@@ -1393,6 +1432,48 @@
       }
     }
     return fallback;
+  }
+
+  // ---- Viewer-only food pathfinding ----
+  // Filler bots keep the simple closest-dot logic below. Viewer snakes use trig
+  // math so they reach dots faster and never circle one dot forever.
+  // cos of the heading error says how far a dot sits in front of the snake
+  // (1 = dead ahead, -1 = straight behind), sin gives the sideways error, and tan
+  // turns the turn angle into a path cost that grows fast for dots behind it.
+  // The average distance to the last dots keeps the snake moving forward.
+  function viewerOrbScore(bot, ai, o, d, ang) {
+    const err = angleDelta(ang, bot.angle);
+    const align = Math.cos(err);
+    const lateral = Math.abs(Math.sin(err));
+    const turnCost = Math.tan(Math.min(1.35, Math.abs(err))) * BOT_VIEWER_FOOD_TURN;
+    const avg = ai && ai.foodAvgDist > 0 ? ai.foodAvgDist : d;
+    const avgGain = 1 + clamp((avg - d) / Math.max(80, avg), -0.35, 0.35) * 0.25;
+    return (o.value + 0.8) * (0.62 + 0.38 * align) * avgGain * 300 / (d + 60 + turnCost + lateral * 26);
+  }
+
+  // Pick the next dot on the way to the chosen dot: the step must mostly point
+  // ahead (positive cos with the bot-to-dot direction) and stay within range.
+  // Steering gives this dot a small bonus, which smooths the path between dots.
+  function planFoodChain(bot, ai, first, cands, range) {
+    ai.foodNext = null;
+    if (!first || !cands || !cands.length || !(range > 0)) return;
+    const fdx = first.x - bot.x, fdy = first.y - bot.y;
+    const fd = Math.hypot(fdx, fdy) || 1;
+    const cosA = fdx / fd, sinA = fdy / fd;
+    let best = null, bestSc = 0;
+    for (let i = 0; i < cands.length; i++) {
+      const o = cands[i] && cands[i].o;
+      if (!o || o === first || o.dead) continue;
+      const dx = o.x - first.x, dy = o.y - first.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 12 || d > range) continue;
+      const along = dx * cosA + dy * sinA;
+      const across = Math.abs(-dx * sinA + dy * cosA);
+      if (along < d * 0.35) continue;
+      const sc = (o.value + 0.8) / (d + across * 2 + 40);
+      if (sc > bestSc) { bestSc = sc; best = o; }
+    }
+    ai.foodNext = best;
   }
 
   // Collect up to `limit` closest death dots around a snake. With only a few death dots
@@ -1471,7 +1552,9 @@
   function findFoodFor(bot, mode) {
     const feast = mode === true;
     const alone = mode === 'alone';
-    const skill = (bot.ai && bot.ai.skill) || 1;
+    const ai = bot.ai || {};
+    const viewer = !!ai.isViewer;
+    const skill = ai.skill || 1;
     // A feast searches wider for big kills (the victim's body can be long), capped so
     // the scan stays local.
     const feastRange = Math.max(1150, Math.min(2600, ((bot.ai && bot.ai.feast && bot.ai.feast.size) || 0) * 14));
@@ -1481,10 +1564,18 @@
     // Feasting: only eat the death dots from our own kill. Event dots, arena dots,
     // and other snakes' death dots do not distract a feasting snake.
     if (feast) {
-      const killId = bot.ai && bot.ai.feast ? bot.ai.feast.killId : 0;
-      if (!killId || !deathOrbs.size) return null;
+      const killId = ai.feast ? ai.feast.killId : 0;
+      if (!killId || !deathOrbs.size) { if (viewer) ai.foodNext = null; return null; }
       const cands = deathCandidates(bot, 6, localRange, killId);
-      return pickReachable(bot, cands, 6);
+      if (viewer) {
+        for (let i = 0; i < cands.length; i++) {
+          const c = cands[i];
+          c.sc = viewerOrbScore(bot, ai, c.o, c.d, c.angle);
+        }
+      }
+      const pick = pickReachable(bot, cands, 6);
+      if (viewer) planFoodChain(bot, ai, pick, cands, BOT_VIEWER_FOOD_CHAIN);
+      return pick;
     }
 
     // Tier 1: event dots (sub/bits/raid drops and feed/snack drops), anywhere on the map.
@@ -1495,18 +1586,32 @@
         const d2 = dx * dx + dy * dy;
         const d = Math.sqrt(d2);
         if (d > 140 && o.x * o.x + o.y * o.y > wall) continue;
-        const sc = (o.value + 1) * 900 / (d + 120);
-        if (cands.length < 4 || sc > cands[cands.length - 1].sc) insertTop(cands, { o, d, angle: Math.atan2(dy, dx), sc }, 4);
+        const ang = Math.atan2(dy, dx);
+        const sc = viewer ? viewerOrbScore(bot, ai, o, d, ang) : (o.value + 1) * 900 / (d + 120);
+        const maxCands = viewer ? 8 : 4;
+        if (cands.length < maxCands || sc > cands[cands.length - 1].sc) insertTop(cands, { o, d, angle: ang, sc }, maxCands);
       }
-      const pick = pickReachable(bot, cands, 4);
-      if (pick) return pick;
+      const pick = pickReachable(bot, cands, viewer ? 8 : 4);
+      if (pick) {
+        if (viewer) planFoodChain(bot, ai, pick, cands, BOT_VIEWER_FOOD_CHAIN);
+        return pick;
+      }
     }
 
     // Tier 2: death dots from any dead snake, anywhere on the map; nearest first.
     if (deathOrbs.size) {
-      const cands = deathCandidates(bot, 6, Infinity);
-      const pick = pickReachable(bot, cands, 6);
-      if (pick) return pick;
+      const cands = deathCandidates(bot, viewer ? 8 : 6, Infinity);
+      if (viewer) {
+        for (let i = 0; i < cands.length; i++) {
+          const c = cands[i];
+          c.sc = viewerOrbScore(bot, ai, c.o, c.d, c.angle);
+        }
+      }
+      const pick = pickReachable(bot, cands, viewer ? 8 : 6);
+      if (pick) {
+        if (viewer) planFoodChain(bot, ai, pick, cands, BOT_VIEWER_FOOD_CHAIN);
+        return pick;
+      }
     }
 
     // Tier 3: arena dots near the snake (ambient spawns and boost trail dots).
@@ -1527,12 +1632,16 @@
           const d = Math.sqrt(d2);
           // Skip snacks pressed against the outer wall unless they are very close.
           if (d > 140 && o.x * o.x + o.y * o.y > wall) continue;
-          const sc = (o.value + 0.8) * 210 / (d + 85);
-          if (scored.length < 12 || sc > scored[scored.length - 1].sc) insertTop(scored, { o, d, angle: Math.atan2(dy, dx), sc }, 12);
+          const ang = Math.atan2(dy, dx);
+          const sc = viewer ? viewerOrbScore(bot, ai, o, d, ang) : (o.value + 0.8) * 210 / (d + 85);
+          const maxCands = viewer ? 16 : 12;
+          if (scored.length < maxCands || sc > scored[scored.length - 1].sc) insertTop(scored, { o, d, angle: ang, sc }, maxCands);
         }
       }
     }
-    return pickReachable(bot, scored, Math.min(10, 8 + Math.round((skill - 1) * 4)));
+    const pick = pickReachable(bot, scored, Math.min(10, 8 + Math.round((skill - 1) * 4)));
+    if (viewer) planFoodChain(bot, ai, pick, scored, BOT_VIEWER_FOOD_CHAIN);
+    return pick;
   }
 
   function findHuntTarget(bot) {
@@ -1937,6 +2046,45 @@
       }
     }
 
+    // Viewer-only: watch the average distance to the chosen dot. If a viewer does
+    // not get closer for a while (for example a dot just behind it, or a race it
+    // cannot win), it drops that dot for a moment and picks another one, so it
+    // never circles food forever. Filler bots keep their dumb picking.
+    if (ai.isViewer && (ai.mode === 'food' || ai.mode === 'feast') && ai.food) {
+      const fdx = ai.food.x - bot.x, fdy = ai.food.y - bot.y;
+      const fd = Math.hypot(fdx, fdy);
+      if (ai.foodWatchFor !== ai.food) {
+        ai.foodWatchFor = ai.food;
+        ai.foodAvgDist = fd;
+        ai.foodAvg0 = fd;
+        ai.foodBestDist = fd;
+        ai.foodWatchAt = gameTime + 0.35;
+        ai.foodAvgAt = gameTime;
+      }
+      if (gameTime >= ai.foodWatchAt) {
+        ai.foodWatchAt = gameTime + 0.35;
+        ai.foodAvgDist = ai.foodAvgDist * 0.65 + fd * 0.35;
+        if (fd < ai.foodBestDist) ai.foodBestDist = fd;
+        // A clear approach refreshes the average window, so long runs still count.
+        if (fd < ai.foodAvg0 * 0.75) {
+          ai.foodAvg0 = fd; ai.foodAvgDist = fd; ai.foodBestDist = fd; ai.foodAvgAt = gameTime;
+        }
+        const elapsed = gameTime - ai.foodAvgAt;
+        const noProgress = elapsed > BOT_VIEWER_FOOD_LAG * 0.6 && fd > ai.foodBestDist + 18;
+        const avgStuck = elapsed > BOT_VIEWER_FOOD_LAG && ai.foodAvgDist > ai.foodAvg0 * 0.94;
+        if (noProgress || avgStuck) {
+          ai.skipOrb = ai.food;
+          ai.skipUntil = gameTime + BOT_VIEWER_FOOD_SKIP;
+          ai.food = null;
+          ai.foodNext = null;
+          ai.foodDetour = null;
+          ai.foodUntil = 0;
+          ai.foodStuck = 0;
+          ai.foodWatchFor = null;
+        }
+      }
+    }
+
     let desired = bot.angle;
     if (ai.mode === 'flee' && ai.threat && ai.threat.alive) {
       const t = ai.threat;
@@ -2055,6 +2203,8 @@
             ai.foodUntil = 0;
             ai.foodDetour = null;
             ai.foodStuck = 0;
+            ai.foodWatchFor = null;
+            ai.foodNext = null;
           }
         } else {
           ai.foodStuck = 0;
@@ -2082,7 +2232,27 @@
       } else {
         desired = ai.foodDetour.angle;
       }
-      if (ai.mode !== 'food' && ai.mode !== 'feast') ai.foodDetour = null;
+      if (ai.isViewer && !ai.foodDetour && ai.food) {
+        if (ai.foodNext && !ai.foodNext.dead && fd < bot.radius + 40) {
+          // Viewer path: when the first dot is almost eaten, curve toward the next
+          // dot in the chain so the snake keeps moving between dots.
+          const nAng = Math.atan2(ai.foodNext.y - bot.y, ai.foodNext.x - bot.x);
+          if (ai.foodNext.x * ai.foodNext.x + ai.foodNext.y * ai.foodNext.y < (R * 0.94) * (R * 0.94)) {
+            desired = norm(desired + angleDelta(nAng, desired) * clamp(1 - fd / (bot.radius + 40), 0, 1) * 0.65);
+          }
+        }
+        // Smooth arc to the dot: tan of half the heading error gives the sideways
+        // correction, so the head curves onto the dot instead of overshooting it.
+        const err = angleDelta(fAng, bot.angle);
+        if (Math.abs(err) > 0.18) {
+          const tanHalf = Math.tan(clamp(err * 0.5, -1.1, 1.1));
+          const side = clamp(tanHalf * 26, -46, 46);
+          const ax = ai.food.x - Math.sin(fAng) * side;
+          const ay = ai.food.y + Math.cos(fAng) * side;
+          desired = Math.atan2(ay - bot.y, ax - bot.x);
+        }
+      }
+      if (ai.mode !== 'food' && ai.mode !== 'feast') { ai.foodDetour = null; if (ai.isViewer) ai.foodNext = null; }
     }
     const frac = dc / R;
     if (frac > BOT_CENTER_START) {
@@ -2099,7 +2269,8 @@
     }
     // Smoothed aim line: the steering target eases toward the wanted direction so paths stay straight.
     const clutchJuke = ai.clutch === 'matador' && gameTime < ai.clutchUntil;
-    const aimRate = BOT_AIM_SMOOTH * (ai.mode === 'flee' ? (clutchJuke ? 7 : 4) : ai.mode === 'hunt' ? 2 : 1);
+    const foodAimRate = ai.isViewer ? 2.6 : 1;
+    const aimRate = BOT_AIM_SMOOTH * (ai.mode === 'flee' ? (clutchJuke ? 7 : 4) : ai.mode === 'hunt' ? 2 : (ai.mode === 'food' || ai.mode === 'feast' ? foodAimRate : 1));
     ai.aimAngle = norm(ai.aimAngle + angleDelta(desired, ai.aimAngle) * clamp(dt * aimRate, 0, 1));
     const steerAngle = ai.aimAngle;
 
@@ -2147,11 +2318,19 @@
 
       // Eating: turn onto nearby orbs instead of sliding past them. The clearance score
       // below still keeps the snake away from bodies.
-      let foodAim = null, foodBonus = 0;
+      let foodAim = null, foodBonus = 0, nextAim = null, nextBonus = 0;
       if ((ai.mode === 'food' || ai.mode === 'feast') && ai.food) {
         const fdx = ai.food.x - bot.x, fdy = ai.food.y - bot.y;
+        const fdNow = Math.hypot(fdx, fdy);
         foodAim = Math.atan2(fdy, fdx);
-        foodBonus = Math.hypot(fdx, fdy) < 120 ? 26 : 16;
+        foodBonus = fdNow < 120 ? 26 : 16;
+        if (ai.isViewer) {
+          foodBonus = fdNow < 120 ? 34 : 22;
+          if (ai.foodNext && !ai.foodNext.dead) {
+            nextAim = Math.atan2(ai.foodNext.y - bot.y, ai.foodNext.x - bot.x);
+            nextBonus = fdNow < 100 ? 10 : 5;
+          }
+        }
       }
       let bestScore = -Infinity, bestAngle = prev, bestClear = 0;
       // Rank angles cheaply first, then test clearance only for angles that can still win.
@@ -2167,6 +2346,7 @@
         // Small straight-line bonus: a clear straight path beats slight unnecessary turns.
         base += Math.max(0, Math.cos(angleDelta(cand, bot.angle))) * 6;
         if (foodAim !== null) base += Math.max(0, Math.cos(angleDelta(cand, foodAim))) * foodBonus;
+        if (nextAim !== null) base += Math.max(0, Math.cos(angleDelta(cand, nextAim))) * nextBonus;
         _steerRankCand[i] = cand;
         _steerRankBase[i] = base;
         _steerRankUpper[i] = base + look * 1.55;

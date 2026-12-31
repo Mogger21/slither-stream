@@ -4,7 +4,7 @@
  * Event rules are at the bottom under `events.rules`.
  */
 window.SLITHER_CONFIG = {
-  version: '1.23.0',
+  version: '1.24.0',
 
   /* Site name shown on the overlay, the control panel, the browser tab, and the relay log.
      title = streamer + gameName (for example "Maddogo_66 ChatSnake").
@@ -46,7 +46,9 @@ window.SLITHER_CONFIG = {
      to let plain chat and boost/orbs join the viewer again.
      Moderators can turn off commands without "!" with "!nobang off" and turn it
      back on with "!nobang on" in chat. Orbs from kills are worth more than random
-     spawn orbs, and feed orbs are worth the most. Viewers are unlimited. */
+     spawn orbs, and feed orbs are worth the most. Viewers are unlimited.
+     Cheat code: a chatter who types "kill all clankers" kills every bot snake
+     (filler and named bots only, never viewer snakes) and gets all their points. */
   chatArena: {
     requireJoin: true,         // default: chatters must type join/play/start before they get a snake; toggle live from the control panel
     viewerStartScore: 25,
@@ -87,6 +89,10 @@ window.SLITHER_CONFIG = {
      tighter, boost cheaper, and use their clutch moves more often than filler bots,
      which use a dumb brain (fillerSkill 0.35): bots think slowly, skip hunts, fear
      snakes from far away, rarely circle, boost less, and only lunge or dodge up close.
+     Viewer snakes (player bots) also use trig-based food pathfinding: sin, cos, and tan
+     score each dot (ahead, sideways, turn cost), they chain a second dot on the way to
+     the first, and an average-distance check drops a dot they cannot reach, so they never
+     circle food forever. Filler bots keep the simple dumb food logic.
      Filler bots shrink as real viewers join: target = count − joined viewers ×
      replacePerViewer, clamped between minTotal and count. maxTotal is the hard cap
      for all non-viewer bots (filler + named); viewers are never capped. */
@@ -150,6 +156,10 @@ window.SLITHER_CONFIG = {
     viewerBoostDrainFactor: 0.6,   // viewer snakes lose this fraction of the normal score cost while boosting
     viewerHuntBoostCooldownFactor: 0.5, // viewer hunt sprint, lunge, and clutch cooldowns are this much shorter
     viewerClutchChanceBonus: 2,    // viewer clutch chance multiplier (capped at 1)
+    viewerFoodTurn: 70,            // viewer food pathfinding: path cost of an off-axis dot (tan of the turn angle × this)
+    viewerFoodLagSeconds: 1.6,     // viewer drops a dot when its average distance to it stops falling for this many seconds
+    viewerFoodSkipSeconds: 3,      // how long a viewer ignores a dot it dropped
+    viewerFoodChainRange: 520,     // viewer chains a second dot on the way to the first dot within this distance
     fearRatio: 1.25,               // bots only flee from snakes this much bigger than them
     fearRange: 200,                // base distance for spotting a bigger snake (minus aggression * 40, divided by skill)
     hazardMargin: 1.35             // steering safety buffer around other heads (lower means more risk taking)
