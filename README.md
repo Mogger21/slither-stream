@@ -183,25 +183,22 @@ Bits, raids, resubs, and community gifts include the amount in the toast. Event 
 ## Camera and HUD
 
 - The camera shows viewer snakes. When a joined viewer joins, chats, or uses the `boost` or `orbs` command, the camera moves to their snake and stays for 12 seconds (`camera.viewerHoldSeconds`). Events like subs, bits, and raids do not move the camera.
-- With many chatters, the camera does not jump nonstop: while a viewer snake is on camera, chat can switch the camera to a different viewer at most once every 2 seconds (`camera.focusGapSeconds`). The same viewer chatting again still refreshes the hold. Manual spectate on a bot is still taken over by a chatter.
+- With many chatters, the camera does not jump nonstop: while a viewer snake is on camera, chat can switch the camera to a different viewer at most once every 2 seconds (`camera.focusGapSeconds`). The same viewer chatting again still refreshes the hold.
 - With several viewers, the camera rotates between their alive snakes. When no viewer snake is alive (for example right after a death, or before anyone joins), the camera shows the leading bot.
 - The stats panel shows the snake on camera: `ON CAMERA` length, `RANK`, `TOP` (best length in the arena), and `KILLS`.
 - The leaderboard highlights the snake on camera. Viewer snakes have light blue names, and a small gold crown is drawn before the name of each alive viewer snake in the arena.
 - The `CHAT ARENA` panel lists the commands and shows the number of players and bots.
-- `?hud=0` hides the whole HUD for a clean overlay, including the spectate bar. The arena, snakes, orbs, and minimap stay.
+- `?hud=0` hides the whole HUD for a clean overlay, including the watched snake pill at the bottom. The arena, snakes, orbs, and minimap stay.
 
 ### Kill feed
 
 The kill feed sits on the left side of the screen and shows recent kills as `Killer ⚔ Victim`, using each snake's skin colors. It lists every real snake kill (viewers and bots, including head-on wins); deaths on the wall are not listed. Each row leaves after `ui.killFeedSeconds` (6) seconds, and at most `ui.killFeedMax` (5) rows stay at once. Set `ui.killFeed` to `false` to turn it off. `?hud=0` hides it with the rest of the HUD.
 
-### Spectate controls
+### Watched snake name
 
-The bar at the bottom of the page lets you watch any snake in the browser:
+The pill at the bottom of the page shows the name of the snake on camera. It has no buttons and no search box: manual camera switching was removed. The camera follows viewer snakes by itself: when a viewer talks in chat, the camera goes to that viewer, and it rotates between alive viewer snakes.
 
-- **Arrows:** the left and right arrow buttons switch the camera to the previous or next alive snake, sorted by score. The name in the middle shows the watched snake.
-- **Search:** type a player name in the search box and press Enter. The camera jumps to the first alive snake whose name matches exactly, then a name that starts with the text, then a name that contains it. If no alive snake matches, the box shows a red ring.
-- When a viewer talks in chat, the camera goes back to that viewer. If the watched snake dies, the camera returns to normal rotation.
-- The spectate bar is part of the HUD. Add `?hud=0` to the URL to hide it with the rest of the HUD.
+The pill is part of the HUD. Add `?hud=0` to the URL to hide it with the rest of the HUD.
 
 ## Gameplay rules
 

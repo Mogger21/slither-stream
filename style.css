@@ -1110,7 +1110,7 @@ html.chat-arena-on #game {
 }
 
 /* --------------------------------------------------------------------------
-   Spectate bar (previous / next snake arrows + username search)
+   Spectate bar (name of the snake on camera)
    -------------------------------------------------------------------------- */
 
 .spectate-bar {
@@ -1134,52 +1134,8 @@ html.chat-arena-on #game {
   user-select: none;
 }
 
-/* #hud turns off pointer events for all children; the controls need them back. */
-#hud .spectate-bar,
-#hud .spectate-bar * {
-  pointer-events: auto !important;
-}
-
 html.no-hud .spectate-bar {
   display: none !important;
-}
-
-.spectate-arrow {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  margin: 0;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ink);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.spectate-arrow svg {
-  display: block;
-}
-
-.spectate-arrow:hover {
-  border-color: rgba(163, 255, 18, 0.55);
-  background: rgba(163, 255, 18, 0.16);
-  box-shadow: 0 0 12px rgba(163, 255, 18, 0.22);
-}
-
-.spectate-arrow:active {
-  transform: scale(0.93);
-  background: rgba(163, 255, 18, 0.26);
-}
-
-.spectate-arrow:focus-visible {
-  outline: 2px solid var(--lime);
-  outline-offset: 2px;
 }
 
 .spectate-name {
@@ -1198,48 +1154,10 @@ html.no-hud .spectate-bar {
   white-space: nowrap;
 }
 
-.spectate-search {
-  flex: 0 1 160px;
-  width: 160px;
-  min-width: 90px;
-  height: 34px;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(6, 10, 24, 0.55);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  outline: none;
-  -webkit-user-select: text;
-  user-select: text;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-}
-
-.spectate-search::placeholder {
-  color: rgba(255, 255, 255, 0.55);
-  font-weight: 500;
-}
-
-.spectate-search:focus {
-  border-color: rgba(34, 211, 238, 0.7);
-  background: rgba(6, 10, 24, 0.78);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
-}
-
-.spectate-search.miss {
-  border-color: #ff5d6c;
-  box-shadow: 0 0 0 2px rgba(255, 93, 108, 0.35);
-}
-
 @media (max-width: 900px) {
   .spectate-bar {
     bottom: calc(var(--edge-y) + 92px);
-    gap: 6px;
-    padding: 5px 8px;
+    padding: 5px 10px;
   }
 
   .spectate-name {
@@ -1247,22 +1165,9 @@ html.no-hud .spectate-bar {
     max-width: 120px;
     font-size: 12px;
   }
-
-  .spectate-search {
-    flex-basis: 118px;
-    width: 118px;
-    font-size: 12px;
-  }
 }
 
 @media (max-width: 560px) {
-  .spectate-search {
-    flex-basis: 96px;
-    width: 96px;
-    min-width: 70px;
-    padding: 6px 9px;
-  }
-
   .spectate-name {
     min-width: 60px;
     max-width: 96px;

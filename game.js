@@ -343,8 +343,7 @@
     arenaHelp: byId('arenaHelp'), arenaCam: byId('arenaCam'), arenaPlayers: byId('arenaPlayers'),
     statLabel: byId('statLabel'), statRankLabel: byId('statRankLabel'),
     statBestLabel: byId('statBestLabel'), statKillsLabel: byId('statKillsLabel'),
-    spectatePrev: byId('spectatePrev'), spectateNext: byId('spectateNext'),
-    spectateName: byId('spectateName'), spectateSearch: byId('spectateSearch')
+    spectateName: byId('spectateName')
   };
   if (!UI.hud) document.documentElement.classList.add('no-hud');
   applyBrand();
@@ -921,7 +920,6 @@
   const CAM_FOCUS_GAP = Math.max(0, Number(CAM_CFG.focusGapSeconds) || 0);
   let camViewerKey = null;
   let camSwitchAt = 0;
-  let spectateId = null;
   let lastFocusSwitchAt = -99;
   function focusViewer(rec) {
     if (!rec) return;
@@ -929,7 +927,6 @@
     const cur = cameraTarget && cameraTarget.alive ? cameraTarget : null;
     const sameSnake = !!(cur && cur.isViewer && cur.viewerKey === rec.key);
     if (CAM_FOCUS_GAP > 0 && cur && cur.isViewer && !sameSnake && gameTime - lastFocusSwitchAt < CAM_FOCUS_GAP) return;
-    spectateId = null;
     camViewerKey = rec.key;
     camSwitchAt = gameTime + CAM_HOLD;
     lastFocusSwitchAt = gameTime;
@@ -1021,12 +1018,6 @@
   function pickCameraTarget() {
     const alive = aliveSnakes();
     if (!alive.length) { cameraTarget = null; return; }
-    // Manual spectate: stay on the chosen snake until it dies.
-    if (spectateId != null) {
-      const picked = alive.find(s => s.id === spectateId);
-      if (picked) { cameraTarget = picked; return; }
-      spectateId = null;
-    }
     // Stay on the current viewer snake while its turn lasts.
     const current = camViewerKey ? viewers.get(camViewerKey) : null;
     if (current && current.snake && current.snake.alive && gameTime < camSwitchAt) {
@@ -1059,42 +1050,6 @@
       if (alive[i].score > bestScore) { bestScore = alive[i].score; best = alive[i]; }
     }
     cameraTarget = best;
-  }
-
-  // ---- Spectate controls (arrow buttons + name search in the browser) ----
-  function sortedAliveSnakes() {
-    return aliveSnakes().sort((a, b) => (b.score - a.score) || (a.id - b.id));
-  }
-  function stepSpectate(dir) {
-    const list = sortedAliveSnakes();
-    if (!list.length) return false;
-    const cur = cameraTarget && cameraTarget.alive ? cameraTarget : null;
-    const idx = cur ? list.indexOf(cur) : -1;
-    const next = idx < 0
-      ? (dir > 0 ? list[0] : list[list.length - 1])
-      : list[(idx + dir + list.length) % list.length];
-    if (!next) return false;
-    spectateId = next.id;
-    cameraTarget = next;
-    return true;
-  }
-  function findSnakeByName(query) {
-    const q = String(query || '').trim().toLowerCase();
-    if (!q) return null;
-    const list = sortedAliveSnakes();
-    let hit = list.find(s => s.name.toLowerCase() === q);
-    if (hit) return hit;
-    hit = list.find(s => s.name.toLowerCase().indexOf(q) === 0);
-    if (hit) return hit;
-    return list.find(s => s.name.toLowerCase().indexOf(q) !== -1) || null;
-  }
-  let spectateMissTimer = null;
-  function flashSpectateMiss() {
-    const el = dom.spectateSearch;
-    if (!el) return;
-    el.classList.add('miss');
-    if (spectateMissTimer) window.clearTimeout(spectateMissTimer);
-    spectateMissTimer = window.setTimeout(() => { el.classList.remove('miss'); spectateMissTimer = null; }, 600);
   }
 
   // Viewers type commands without "!". Moderators can turn that off with "!nobang off".
@@ -3433,7 +3388,7 @@
         name: camSnake.name, isViewer: !!camSnake.isViewer, score: Math.round(camSnake.score * 10) / 10,
         rank, kills: camSnake.kills || 0
       } : null,
-      spectate: { manual: spectateId != null, id: spectateId },
+      spectate: { manual: false, id: null },
       snakes: list.map(s => ({
         id: s.id, name: s.name, score: Math.round(s.score * 10) / 10,
         isPlayer: false, isViewer: !!s.isViewer, named: s.named, kills: s.kills || 0, boosting: !!s.boosting,
@@ -4166,22 +4121,6 @@
     render();
   }
 
-  function setupSpectate() {
-    const prev = dom.spectatePrev, next = dom.spectateNext, input = dom.spectateSearch;
-    if (prev) prev.addEventListener('click', () => { stepSpectate(-1); });
-    if (next) next.addEventListener('click', () => { stepSpectate(1); });
-    if (input) {
-      input.addEventListener('keydown', e => {
-        e.stopPropagation();
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const hit = findSnakeByName(input.value);
-        if (hit) { spectateId = hit.id; cameraTarget = hit; input.blur(); }
-        else flashSpectateMiss();
-      });
-    }
-  }
-
   function init() {
     document.documentElement.classList.add('chat-arena-on');
     if (dom.arenaHelp) dom.arenaHelp.hidden = false;
@@ -4202,7 +4141,6 @@
     }
     setRequireJoin(requireJoin);
     setBackground(background);
-    setupSpectate();
     setupRelay();
     updateHud();
     window.requestAnimationFrame(frame);

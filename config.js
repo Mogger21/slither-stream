@@ -4,7 +4,7 @@
  * Event rules are at the bottom under `events.rules`.
  */
 window.SLITHER_CONFIG = {
-  version: '1.25.0',
+  version: '1.25.1',
 
   /* Site name shown on the overlay, the control panel, the browser tab, and the relay log.
      title = streamer + gameName (for example "Maddogo_66 ChatSnake").
