@@ -4,7 +4,7 @@
  * Event rules are at the bottom under `events.rules`.
  */
 window.SLITHER_CONFIG = {
-  version: '1.24.0',
+  version: '1.25.0',
 
   /* Site name shown on the overlay, the control panel, the browser tab, and the relay log.
      title = streamer + gameName (for example "Maddogo_66 ChatSnake").
@@ -40,7 +40,7 @@ window.SLITHER_CONFIG = {
   },
 
   /* Chat arena: every Twitch viewer gets their own snake. There is no mouse player,
-     and every snake steers itself with AI. A chatter must type join (or play/start)
+     and every snake steers itself with programmed rules. A chatter must type join (or play/start)
      before they get a snake; plain chat and boost/orbs do nothing until then.
      After joining, plain chat shows a bubble on their snake. Set requireJoin to false
      to let plain chat and boost/orbs join the viewer again.
@@ -67,33 +67,30 @@ window.SLITHER_CONFIG = {
     bubbleMaxChars: 60
   },
 
-  /* Bot AI. All snakes put kills first: they hunt whenever a huntable target is
-     available, with only a short rest between hunts. A persistent smoothed aim line
-     keeps their paths straight and smooth. They aim ahead of prey, cut across its
-     front, and use short boosts to finish a cut-off. A snake that is clearly bigger
-     than its prey wraps around it: it first gets in front of the prey, then curls
-     across the prey's nose, sprints to close the open side of the loop, tightens
-     the ring once it is closed, and keeps circling until the smaller snake dies
-     (up to encircleMaxSeconds). After the kill the killer feasts on the dots from
-     its own kill, and a bigger kill gives a longer feast (up to feastMaxSeconds). A smaller snake
-     with no smaller prey to hunt splits 50/50: it either attacks the largest snake
-     it can find (cutting across its front instead of charging head-on) or eats dots.
-     Dot priority: 1) event dots anywhere, 2) dots dropped on any death anywhere
-     (closest first), 3) arena spawn dots nearby. Snakes steer to the middle only
-     near the edge of the map, and do not prefer the middle for food or targets.
-     Bots take risks, flee less, and sprint (boost) a lot for kills: long cut-off
-     sprints on the way to prey, a short kill lunge when prey is very close, and
-     circle-closing sprints. They also do clutch moves: a last-second matador juke
-     across a bigger snake's nose, and a clutch escape along the wall when cornered.
-     Viewer snakes use a much smarter brain (viewerSkill 2.2) and are also faster, turn
-     tighter, boost cheaper, and use their clutch moves more often than filler bots,
-     which use a dumb brain (fillerSkill 0.35): bots think slowly, skip hunts, fear
-     snakes from far away, rarely circle, boost less, and only lunge or dodge up close.
-     Viewer snakes (player bots) also use trig-based food pathfinding: sin, cos, and tan
-     score each dot (ahead, sideways, turn cost), they chain a second dot on the way to
-     the first, and an average-distance check drops a dot they cannot reach, so they never
-     circle food forever. Filler bots keep the simple dumb food logic.
-     Filler bots shrink as real viewers join: target = count − joined viewers ×
+  /* Bot controllers. There are two separate behaviour systems, both written with
+     ordinary rules (if/else, distance checks, vectors, steering). No machine learning.
+     LobbyBotController runs every auto-spawned lobby bot (filler bots and named event
+     bots). It is simple and cheap: it wanders, picks random directions, sometimes
+     moves to the nearest dot in a short range, reacts slowly to nearby bigger snakes,
+     and only checks a short straight line ahead for bodies, so it often makes mistakes
+     and crashes. It never hunts, never predicts enemy movement, and uses no pathfinding.
+     PlayerBotController runs every Twitch viewer snake (from the join command). It puts
+     kills first: it hunts smaller snakes, aims ahead, cuts across the prey's front, and
+     uses short boosts. A bigger snake wraps around a smaller one: it gets in front,
+     curls across the nose, sprints to close the loop, tightens the ring until the prey
+     dies (up to encircleMaxSeconds), then feasts on its own kill dots (up to
+     feastMaxSeconds). A smaller snake with no smaller prey splits 50/50: attack the
+     largest snake (cross its front, never head-on) or eat dots. Dot priority: 1) event
+     dots anywhere, 2) death dots anywhere (closest first), 3) arena dots nearby. It
+     flees bigger snakes, does clutch moves (matador juke, wall escape), steers to the
+     middle only near the edge, and now and then makes a small steering mistake.
+     Viewer snakes also use trig-based food pathfinding: sin, cos, and tan score each dot
+     (ahead, sideways, turn cost), they chain a second dot on the way to the first, and
+     an average-distance check drops a dot they cannot reach, so they never circle food
+     forever. Viewer snakes are also faster, turn tighter, boost cheaper, and dodge more.
+     The hunting, encircle, risk, clutch, boost, fear, and center keys below apply to
+     PlayerBotController (viewer snakes) only; lobby bots use the lobby* keys.
+     Lobby bots shrink as real viewers join: target = count − joined viewers ×
      replacePerViewer, clamped between minTotal and count. maxTotal is the hard cap
      for all non-viewer bots (filler + named); viewers are never capped. */
   bots: {
@@ -106,7 +103,7 @@ window.SLITHER_CONFIG = {
     speed: 0.9,
     aggression: [0.5, 0.98],
     huntRange: 1150,               // max distance to look for prey
-    huntChanceBase: 1,             // all snakes hunt whenever a hunt target is available (base + aggression × aggro = 1)
+    huntChanceBase: 1,             // viewer snakes hunt whenever a hunt target is available (base + aggression × aggro = 1)
     huntChanceAggro: 0,            // extra hunt chance scaled by aggression (0 keeps the hunt chance at 1)
     smallRiskyHuntChance: 0.5,     // chance a smaller snake with no smaller prey attacks the largest snake instead of eating dots
     riskyHuntRange: 1600,          // max distance for a smaller snake to look for a bigger snake to attack
@@ -149,8 +146,18 @@ window.SLITHER_CONFIG = {
     thinkSeconds: [0.12, 0.22],    // min/max seconds between AI decisions
     centerStart: 0.78,             // fraction of arena radius where the pull to the map center starts (only near the edge)
     centerPull: 0.7,               // strength of the pull to the map center near the edge (0 to 1)
-    viewerSkill: 2.2,              // brain multiplier for viewer snakes (smarter: faster thinking, more hunting, wider search, longer lead, less fear)
-    fillerSkill: 0.35,             // brain multiplier for filler bots (dumber: slower thinking, less hunting, shorter search and lead, more fear, clumsy steering; bots also boost less and rarely circle)
+    viewerSkill: 2.2,              // PlayerBotController brain multiplier for viewer snakes (faster thinking, wider search, longer lead, less fear)
+    fillerSkill: 0.35,             // kept for compatibility and status output only; lobby bots are controlled by the lobby* keys below
+    lobbyThinkSeconds: [0.45, 0.95], // min/max seconds between lobby bot decisions
+    lobbyWanderSeconds: [2.2, 4.8],  // min/max seconds before a lobby bot picks a new wander point
+    lobbyFoodRange: 300,            // lobby bots only notice dots within this distance
+    lobbyFoodChance: 0.25,          // chance per decision to look for nearby food (mostly wandering)
+    lobbySenseRange: 170,           // nearby bigger snakes trigger a slow flee only inside this range
+    lobbySenseSeconds: [0.8, 1.4],  // min/max seconds between nearby snake checks
+    lobbyAvoidLook: 85,             // look-ahead distance for the simple lobby turn-away check
+    lobbyAvoidChance: 0.5,          // chance a lobby bot turns away when it sees a body ahead (else it crashes)
+    viewerMistakeChance: 0.05,      // chance per viewer decision to make a small steering mistake (then 3 to 7 s cooldown)
+    viewerMistakeAngle: 0.4,        // steering slip in radians for that mistake
     viewerSpeedBonus: 1.2,         // viewer snake movement speed multiplier (physical edge over bots)
     viewerTurnBonus: 1.18,         // viewer snake turn rate multiplier (physical edge over bots)
     viewerBoostDrainFactor: 0.6,   // viewer snakes lose this fraction of the normal score cost while boosting
@@ -190,9 +197,9 @@ window.SLITHER_CONFIG = {
     orbPullMaxSpeed: 150,      // max speed of a pulled orb
     orbEatSnakeFactor: 1.25,   // orbs are eaten as soon as a head comes near: radius * this
     orbEatOrbFactor: 0.95,     // plus orb radius * this
-    ambientBotValueFactor: 0.5, // AI snakes gain only this much from random spawn orbs
-    killBotValueFactor: 1.5,    // AI snakes gain this much from orbs dropped by a dead snake
-    botKillValueCap: 11.5       // max score an AI snake gets from one kill orb (keeps feed orbs at 12 the highest)
+    ambientBotValueFactor: 0.5, // all snakes gain only this much from random spawn orbs
+    killBotValueFactor: 1.5,    // all snakes gain this much from orbs dropped by a dead snake
+    botKillValueCap: 11.5       // max score a snake gets from one kill orb (keeps feed orbs at 12 the highest)
   },
 
   camera: {

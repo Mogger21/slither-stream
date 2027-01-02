@@ -378,7 +378,7 @@
           <div class="tutorial-col">
             <div class="tutorial-block">
               <h4 class="tutorial-sub">Viewers: what to type</h4>
-              <p class="tutorial-note">Every snake steers itself with AI. Viewers do not steer.</p>
+              <p class="tutorial-note">Every snake steers itself with programmed rules. Viewers do not steer.</p>
               <div class="tutorial-table-wrap" role="region" aria-label="Viewer chat commands" tabindex="0">
                 <table class="tutorial-table">
                   <thead>
@@ -477,10 +477,10 @@
 
         <section class="card">
           <h2>Quick tests</h2>
-          <p class="lead">Click a button to send that event to every connected overlay. With the join requirement on (switch above), a chatter must type <code>join</code> (or <code>play</code> / <code>start</code>) before they get a snake; plain chat from someone who never joined does nothing. To let plain chat join viewers, turn the switch off. After joining, normal chat shows a bubble on their snake, adds 10 length to their snake, and moves the camera to that snake. An emoji-only message (only emoji, or only Twitch emotes) gives 25 length and a 1s boost instead (8s cooldown), and commands never add length. Every snake steers itself with AI. Chat commands work without <code>!</code>. Moderators can toggle the <code>!</code> rule with <code>!nobang on</code> or <code>!nobang off</code>. Cheat code: <code>kill all clankers</code> kills every bot snake only and gives all their points to the chatter.</p>
+          <p class="lead">Click a button to send that event to every connected overlay. With the join requirement on (switch above), a chatter must type <code>join</code> (or <code>play</code> / <code>start</code>) before they get a snake; plain chat from someone who never joined does nothing. To let plain chat join viewers, turn the switch off. After joining, normal chat shows a bubble on their snake, adds 10 length to their snake, and moves the camera to that snake. An emoji-only message (only emoji, or only Twitch emotes) gives 25 length and a 1s boost instead (8s cooldown), and commands never add length. Every snake steers itself with programmed rules. Chat commands work without <code>!</code>. Moderators can toggle the <code>!</code> rule with <code>!nobang on</code> or <code>!nobang off</code>. Cheat code: <code>kill all clankers</code> kills every bot snake only and gives all their points to the chatter.</p>
           <div class="presets" id="presets">
             <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"join"}'>
-              <span class="tag">CHAT</span><span class="txt"><strong>Mia: join</strong><small>Mia joins with her own AI snake (no ! needed; also play, start)</small></span>
+              <span class="tag">CHAT</span><span class="txt"><strong>Mia: join</strong><small>Mia joins with her own viewer snake (no ! needed; also play, start)</small></span>
             </button>
             <button class="preset" data-kind="keyword" data-event='{"type":"keyword","user":"Mia","text":"kill all clankers"}'>
               <span class="tag">CHAT</span><span class="txt"><strong>Mia: kill all clankers</strong><small>Cheat code: kills every bot snake only and gives all their points to Mia</small></span>

@@ -122,6 +122,18 @@
   const BOT_VIEWER_FOOD_LAG = clamp(cfgNum(BOTS_CFG.viewerFoodLagSeconds, 1.6), 0.4, 6);
   const BOT_VIEWER_FOOD_SKIP = clamp(cfgNum(BOTS_CFG.viewerFoodSkipSeconds, 3), 0.5, 12);
   const BOT_VIEWER_FOOD_CHAIN = clamp(cfgNum(BOTS_CFG.viewerFoodChainRange, 520), 0, 1400);
+  // LobbyBotController (simple brain): slow thinking, short sight, one short look ahead.
+  const BOT_LOBBY_THINK = pairOf(BOTS_CFG.lobbyThinkSeconds, 0.45, 0.95);
+  const BOT_LOBBY_WANDER = pairOf(BOTS_CFG.lobbyWanderSeconds, 2.2, 4.8);
+  const BOT_LOBBY_FOOD_RANGE = Math.max(80, cfgNum(BOTS_CFG.lobbyFoodRange, 300));
+  const BOT_LOBBY_FOOD_CHANCE = clamp(cfgNum(BOTS_CFG.lobbyFoodChance, 0.25), 0, 1);
+  const BOT_LOBBY_SENSE_RANGE = Math.max(60, cfgNum(BOTS_CFG.lobbySenseRange, 170));
+  const BOT_LOBBY_SENSE = pairOf(BOTS_CFG.lobbySenseSeconds, 0.8, 1.4);
+  const BOT_LOBBY_AVOID_LOOK = Math.max(30, cfgNum(BOTS_CFG.lobbyAvoidLook, 85));
+  const BOT_LOBBY_AVOID_CHANCE = clamp(cfgNum(BOTS_CFG.lobbyAvoidChance, 0.5), 0, 1);
+  // PlayerBotController (advanced brain): occasional small steering mistakes.
+  const BOT_VIEWER_MISTAKE_CHANCE = clamp(cfgNum(BOTS_CFG.viewerMistakeChance, 0.05), 0, 1);
+  const BOT_VIEWER_MISTAKE_ANGLE = clamp(cfgNum(BOTS_CFG.viewerMistakeAngle, 0.4), 0, 1.5);
   const BOT_FEAR_RATIO = Math.max(1, cfgNum(BOTS_CFG.fearRatio, 1.25));
   const BOT_FEAR_RANGE = Math.max(80, cfgNum(BOTS_CFG.fearRange, 200));
   const BOT_HAZARD_MARGIN = clamp(cfgNum(BOTS_CFG.hazardMargin, 1.35), 1, 2.5);
@@ -635,7 +647,13 @@
       const by = this.y - Math.sin(this.angle) * PATH_STEP;
       for (let i = 0; i < 38; i++) this.path.push({ x: bx - Math.cos(this.angle) * PATH_STEP * i, y: by - Math.sin(this.angle) * PATH_STEP * i });
       this.ai = null;
-      if (!this.isPlayer) this.ai = makeBotAI(this, opts);
+      this.controller = null;
+      if (!this.isPlayer) {
+        // Two separate behaviour systems: viewer snakes get the advanced controller,
+        // and every auto-spawned lobby bot (filler or named) gets the simple one.
+        this.controller = this.isViewer ? new PlayerBotController(this, opts) : new LobbyBotController(this, opts);
+        this.ai = this.controller.ai;
+      }
     }
   }
 
@@ -1305,9 +1323,11 @@
         const krec = viewers.get(killer.viewerKey);
         if (krec) krec.kills++;
       }
-      if (killer.alive && killer.ai) {
-        // Feast: eat the dots from this kill before doing anything else. Only
-        // imminent danger can interrupt it; hunting resumes right after.
+      if (killer.alive && killer.ai && killer.isViewer) {
+        // PlayerBotController only: feast on the dots from this kill before doing
+        // anything else. Lobby bots have no feast behavior, so the simple lobby
+        // controller is never switched into a player mode by a kill.
+        // Only imminent danger can interrupt a viewer feast; hunting resumes right after.
         killer.ai.mode = 'feast';
         killer.ai.feast = { x: s.x, y: s.y, killId, size: s.score };
         // Bigger kills drop more dots, so the killer feasts longer (up to a cap).
@@ -1360,17 +1380,21 @@
     if (dom.respawn) dom.respawn.hidden = true;
   }
 
-  // ---- Bot AI ----
-  function makeBotAI(s, opts = {}) {
+  // ---- Bot controllers ----
+  // Two separate behaviour systems. Both share snake physics, rendering, collision,
+  // spawning, and Twitch integration, but their movement decisions are independent:
+  //   LobbyBotController  - simple, cheap rules for auto-spawned lobby bots.
+  //   PlayerBotController - advanced rules for Twitch viewer snakes.
+  function makePlayerAIState(s, opts = {}) {
     const boostSeconds = clamp(Number(opts.boostSeconds) || 0, 0, 3);
-    const skill = s.isViewer ? BOT_VIEWER_SKILL : BOT_FILLER_SKILL;
     return {
+      controller: 'player',
       aggression: rand(BOT_AGGR[0], BOT_AGGR[1]),
-      skill,
-      isViewer: !!s.isViewer,
-      // Dumb bots wait much longer between sprint bursts and almost never dodge.
-      cdFactor: s.isViewer ? BOT_VIEWER_BOOST_CD : 1 + (1 - skill) * 1.5,
-      clutchChance: s.isViewer ? Math.min(1, BOT_CLUTCH_CHANCE * BOT_VIEWER_CLUTCH) : BOT_CLUTCH_CHANCE * Math.max(0.1, skill),
+      skill: BOT_VIEWER_SKILL,
+      isViewer: true,
+      // Viewer snakes always use the full advanced brain.
+      cdFactor: BOT_VIEWER_BOOST_CD,
+      clutchChance: Math.min(1, BOT_CLUTCH_CHANCE * BOT_VIEWER_CLUTCH),
       mode: 'food', target: null, food: null, wander: null, threat: null,
       thinkAt: Math.random() * 0.25, steerAt: Math.random() * 0.08,
       threatCheckAt: 0, fleeUntil: 0, wanderAt: 0,
@@ -1381,8 +1405,182 @@
       ringAngle: 0, ringLastAng: 0, ringClosed: false, ringUntil: 0, ringR: 0, ringLoop: false,
       foodDetour: null, foodStuck: 0, foodCheckAt: 0, skipOrb: null, skipUntil: 0,
       foodNext: null, foodWatchFor: null, foodAvgDist: 0, foodAvg0: 0, foodBestDist: 0, foodWatchAt: 0, foodAvgAt: 0,
-      clutch: null, clutchUntil: 0, clutchCooldownUntil: 0, clutchCheckAt: 0, dodgeSide: 1, lungeCooldownUntil: 0
+      clutch: null, clutchUntil: 0, clutchCooldownUntil: 0, clutchCheckAt: 0, dodgeSide: 1, lungeCooldownUntil: 0,
+      slipUntil: 0, slipDir: 1, slipReadyAt: 0
     };
+  }
+
+  function makeLobbyAIState(s, opts = {}) {
+    const boostSeconds = clamp(Number(opts.boostSeconds) || 0, 0, 3);
+    return {
+      controller: 'lobby',
+      aggression: 0,
+      skill: BOT_FILLER_SKILL,
+      isViewer: false,
+      mode: 'wander', target: null, food: null, wander: null, threat: null,
+      thinkAt: rand(0.05, 0.4), senseAt: rand(0.2, 0.9), avoidAt: rand(0.1, 0.5),
+      wanderAt: 0, foodUntil: 0, fleeUntil: 0,
+      avoidAngle: 0, avoidUntil: 0, avoiding: false,
+      desiredAngle: s.angle, aimAngle: s.angle, lastClear: 200,
+      boostTime: boostSeconds, boostCooldown: boostSeconds > 0 ? 5 : rand(2, 6),
+      feast: null, feastUntil: 0, feastStart: 0, huntUntil: 0,
+      orbitDir: 0, ringClosed: false, ringAngle: 0, ringR: 0, ringLoop: false, ringLastAng: 0, ringUntil: 0,
+      risky: false, clutch: null, clutchUntil: 0, foodDetour: null, foodNext: null,
+      foodStuck: 0, alone: false
+    };
+  }
+
+  // LOBBY BOT CONTROLLER - simple, cheap, rule-based brain for auto-spawned snakes.
+  // It wanders, picks a nearby dot now and then, reacts late to close snakes, sees
+  // bodies only on one short straight line ahead, never hunts, and never predicts
+  // enemy movement. Frequent mistakes keep lobby bots easy to defeat.
+  class LobbyBotController {
+    constructor(snake, opts = {}) {
+      this.name = 'LobbyBotController';
+      this.snake = snake;
+      this.ai = makeLobbyAIState(snake, opts);
+    }
+
+    update(dt) {
+      const bot = this.snake;
+      const ai = this.ai;
+      if (!bot || !bot.alive) return;
+      ai.boostCooldown = Math.max(0, ai.boostCooldown - dt);
+
+      // Slow decisions: wander, nearby food, and random direction changes.
+      if (gameTime >= ai.thinkAt) {
+        ai.thinkAt = gameTime + rand(BOT_LOBBY_THINK[0], BOT_LOBBY_THINK[1]);
+        this.decide(bot, ai);
+      }
+
+      // Slow reaction to nearby snakes: only a bigger snake that is very close,
+      // and only straight away from where it is now (no prediction).
+      if (gameTime >= ai.senseAt) {
+        ai.senseAt = gameTime + rand(BOT_LOBBY_SENSE[0], BOT_LOBBY_SENSE[1]);
+        this.senseNearby(bot, ai);
+      }
+
+      // Poor collision avoidance: one short straight look ahead, late turn, and
+      // often no turn at all, so lobby bots sometimes crash into bodies.
+      if (gameTime >= ai.avoidAt) {
+        ai.avoidAt = gameTime + rand(0.32, 0.52);
+        const look = BOT_LOBBY_AVOID_LOOK;
+        const clear = singleRayClear(bot, bot.x, bot.y, Math.cos(bot.angle), Math.sin(bot.angle), look, null);
+        ai.avoiding = false;
+        if (clear < look && Math.random() < BOT_LOBBY_AVOID_CHANCE) {
+          ai.avoiding = true;
+          ai.avoidAngle = norm(bot.angle + (Math.random() < 0.5 ? 1 : -1) * rand(0.7, 1.3));
+          ai.avoidUntil = gameTime + rand(0.3, 0.55);
+        }
+      }
+
+      let desired;
+      if (ai.mode === 'flee' && ai.threat && ai.threat.alive) {
+        desired = Math.atan2(bot.y - ai.threat.y, bot.x - ai.threat.x);
+      } else if (ai.mode === 'food' && ai.food && !ai.food.dead) {
+        desired = Math.atan2(ai.food.y - bot.y, ai.food.x - bot.x);
+      } else if (ai.wander) {
+        desired = Math.atan2(ai.wander.y - bot.y, ai.wander.x - bot.x);
+      } else {
+        desired = bot.angle;
+      }
+      if (ai.avoiding && gameTime < ai.avoidUntil) desired = ai.avoidAngle;
+
+      // Clumsy wobble and a basic wall turn.
+      desired = norm(desired + Math.sin(gameTime * 1.15 + bot.id * 1.9) * 0.3);
+      const dc = Math.hypot(bot.x, bot.y);
+      if (dc > R * 0.88) desired = Math.atan2(-bot.y, -bot.x);
+
+      ai.desiredAngle = desired;
+      ai.aimAngle = desired;
+      bot.targetAngle = desired;
+    }
+
+    decide(bot, ai) {
+      // A lobby bot never hunts. If a kill marked it as feasting, go back to wandering.
+      if (ai.mode === 'hunt' || ai.mode === 'feast') {
+        ai.mode = 'wander'; ai.food = null; ai.wander = null; ai.wanderAt = 0; ai.feast = null;
+      }
+      // Keep fleeing for a moment when a bigger snake is still close.
+      if (ai.mode === 'flee') {
+        if (gameTime < ai.fleeUntil && ai.threat && ai.threat.alive) return;
+        ai.mode = 'wander'; ai.threat = null;
+      }
+      // Keep the current dot for a moment, then sometimes look for a nearby one.
+      if (ai.mode === 'food' && ai.food && !ai.food.dead && gameTime < ai.foodUntil && Math.random() > 0.2) return;
+      if (Math.random() < BOT_LOBBY_FOOD_CHANCE) {
+        const orb = this.pickFood(bot);
+        if (orb) {
+          ai.mode = 'food'; ai.food = orb; ai.wander = null;
+          ai.foodUntil = gameTime + rand(1.6, 3.4);
+          return;
+        }
+      }
+      ai.mode = 'wander'; ai.food = null;
+      // Random direction changes: pick a new point now and then, or when the point is stale.
+      if (!ai.wander || gameTime >= ai.wanderAt || Math.random() < 0.35) this.chooseWander(bot, ai);
+    }
+
+    chooseWander(bot, ai) {
+      const a = rand(0, TAU), d = rand(160, 520);
+      let wx = bot.x + Math.cos(a) * d, wy = bot.y + Math.sin(a) * d;
+      const wr = Math.hypot(wx, wy);
+      if (wr > R * 0.86) { const k = (R * 0.86) / wr; wx *= k; wy *= k; }
+      ai.wander = { x: wx, y: wy };
+      ai.wanderAt = gameTime + rand(BOT_LOBBY_WANDER[0], BOT_LOBBY_WANDER[1]);
+    }
+
+    // Simple nearest-dot pick inside a short range. No path checks, no trig scoring.
+    pickFood(bot) {
+      const range = BOT_LOBBY_FOOD_RANGE;
+      let best = null, bestD2 = range * range;
+      const g0x = Math.floor((bot.x - range) / ORB_GRID_CELL), g1x = Math.floor((bot.x + range) / ORB_GRID_CELL);
+      const g0y = Math.floor((bot.y - range) / ORB_GRID_CELL), g1y = Math.floor((bot.y + range) / ORB_GRID_CELL);
+      for (let gx = g0x; gx <= g1x; gx++) {
+        for (let gy = g0y; gy <= g1y; gy++) {
+          const arr = orbGrid.get(gridKey(gx, gy));
+          if (!arr) continue;
+          for (let j = 0; j < arr.length; j++) {
+            const o = arr[j];
+            if (o.dead) continue;
+            const dx = o.x - bot.x, dy = o.y - bot.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; best = o; }
+          }
+        }
+      }
+      return best;
+    }
+
+    // Slow, simple fear: only a bigger snake close by can scare a lobby bot.
+    senseNearby(bot, ai) {
+      const range = BOT_LOBBY_SENSE_RANGE;
+      const minScore = bot.score * 1.15;
+      let threat = null, bestD2 = range * range;
+      const g0x = Math.floor((bot.x - range) / HEAD_GRID_CELL), g1x = Math.floor((bot.x + range) / HEAD_GRID_CELL);
+      const g0y = Math.floor((bot.y - range) / HEAD_GRID_CELL), g1y = Math.floor((bot.y + range) / HEAD_GRID_CELL);
+      for (let gx = g0x; gx <= g1x; gx++) {
+        for (let gy = g0y; gy <= g1y; gy++) {
+          const arr = headGrid.get(gridKey(gx, gy));
+          if (!arr) continue;
+          for (let j = 0; j < arr.length; j++) {
+            const o = arr[j];
+            if (o === bot || !o.alive || o.score < minScore) continue;
+            const dx = o.x - bot.x, dy = o.y - bot.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; threat = o; }
+          }
+        }
+      }
+      if (threat && Math.random() < 0.75) {
+        ai.threat = threat;
+        ai.mode = 'flee';
+        ai.fleeUntil = gameTime + rand(0.5, 1.0);
+        ai.food = null;
+      } else if (ai.mode === 'flee' && gameTime >= ai.fleeUntil) {
+        ai.mode = 'wander'; ai.threat = null;
+      }
+    }
   }
 
   function chooseWander(bot, ai) {
@@ -1830,8 +2028,20 @@
     return along > -20 && along < 260 + threat.radius * 2 && lateral < threat.radius + bot.radius + 46;
   }
 
-  function botThink(bot, dt) {
-    const ai = bot.ai;
+  // PLAYER BOT CONTROLLER - advanced brain for Twitch viewer snakes.
+  // It seeks food with trig scoring, detects surrounding snakes, avoids collisions,
+  // hunts smaller snakes and encircles them, flees and escapes danger, and boosts.
+  // Occasional small steering slips keep it human-like.
+  class PlayerBotController {
+    constructor(snake, opts = {}) {
+      this.name = 'PlayerBotController';
+      this.snake = snake;
+      this.ai = makePlayerAIState(snake, opts);
+    }
+
+    update(dt) {
+    const bot = this.snake;
+    const ai = this.ai;
     ai.boostCooldown = Math.max(0, ai.boostCooldown - dt);
     if (ai.clutch && gameTime >= ai.clutchUntil) ai.clutch = null;
 
@@ -1867,6 +2077,13 @@
 
     if (gameTime >= ai.thinkAt) {
       ai.thinkAt = gameTime + rand(BOT_THINK_SEC[0], BOT_THINK_SEC[1]) / (ai.skill || 1);
+
+      // Occasional small mistake: a brief steering slip, then a cooldown.
+      if (gameTime >= (ai.slipReadyAt || 0) && Math.random() < BOT_VIEWER_MISTAKE_CHANCE) {
+        ai.slipUntil = gameTime + 0.22;
+        ai.slipDir = Math.random() < 0.5 ? 1 : -1;
+        ai.slipReadyAt = gameTime + rand(3, 7);
+      }
 
       // Are we alone? With no other snake close by, bots stop hunting and sweep for orbs.
       let alone = true;
@@ -2254,6 +2471,10 @@
       }
       if (ai.mode !== 'food' && ai.mode !== 'feast') { ai.foodDetour = null; if (ai.isViewer) ai.foodNext = null; }
     }
+    // Occasional mistake: a short steering slip (never while fleeing).
+    if (gameTime < (ai.slipUntil || 0) && ai.mode !== 'flee') {
+      desired = norm(desired + (ai.slipDir || 1) * BOT_VIEWER_MISTAKE_ANGLE);
+    }
     const frac = dc / R;
     if (frac > BOT_CENTER_START) {
       const w = clamp((frac - BOT_CENTER_START) / (1 - BOT_CENTER_START), 0, 1) * BOT_CENTER_PULL * (ai.mode === 'flee' ? 0.4 : 1);
@@ -2467,6 +2688,12 @@
         ai.boostCooldown = rand(2.2, 3.6);
       }
     }
+    }
+  }
+
+  // One entry point for the game loop: every snake runs its own controller.
+  function botThink(bot, dt) {
+    if (bot && bot.controller) bot.controller.update(dt);
   }
 
   // ---- Food and collisions ----
@@ -3210,6 +3437,7 @@
       snakes: list.map(s => ({
         id: s.id, name: s.name, score: Math.round(s.score * 10) / 10,
         isPlayer: false, isViewer: !!s.isViewer, named: s.named, kills: s.kills || 0, boosting: !!s.boosting,
+        controller: s.controller ? s.controller.name : null,
         ai: s.ai ? {
           mode: s.ai.mode,
           skill: s.ai.skill,
